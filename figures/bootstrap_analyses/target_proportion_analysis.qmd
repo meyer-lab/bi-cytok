@@ -127,7 +127,7 @@ affinities_melted = affinities_df.melt(
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from bicytok.figure_styles import COLORS, FIGSIZE, set_tick_count
+from bicytok.figure_styles import COLORS, FIGSIZE, categorical_colors, set_tick_count
 
 fig, ax = plt.subplots(figsize=FIGSIZE["single_panel"])
 sns.boxplot(

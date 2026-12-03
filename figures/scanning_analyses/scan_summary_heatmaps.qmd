@@ -22,13 +22,16 @@ import os
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import seaborn as sns
 import yaml
 
 from bicytok.figure_styles import (
     CMAPS,
+    COLORS,
     FIGSIZE,
     FONT_SIZE_ANNOT,
+    GRID_ALPHA,
     apply_style,
 )
 from bicytok.scan_runners import (

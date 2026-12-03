@@ -7,6 +7,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Chunks are linted in isolation, so imports used only in later chunks look unused
+RUFF_CHECK = ["ruff", "check", "--ignore", "F401"]
+
 
 def extract_python_blocks(qmd_content: str) -> list[tuple[int, int, str, list[str]]]:
     """
@@ -83,7 +86,7 @@ def check_and_fix_qmd_file(filepath: Path, check_only: bool = False) -> int:
         try:
             # Check for linting issues
             check_result = subprocess.run(
-                ["ruff", "check", tmp_path],
+                [*RUFF_CHECK, tmp_path],
                 capture_output=True,
                 text=True,
             )
@@ -100,7 +103,7 @@ def check_and_fix_qmd_file(filepath: Path, check_only: bool = False) -> int:
             # Attempt to fix linting issues
             if not check_only:
                 result = subprocess.run(
-                    ["ruff", "check", "--fix", tmp_path],
+                    [*RUFF_CHECK, "--fix", tmp_path],
                     capture_output=True,
                     text=True,
                 )
