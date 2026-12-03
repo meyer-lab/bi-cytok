@@ -112,3 +112,6 @@ CLAUDE.local.md
 
 # Spell checker
 codebook.toml
+
+# Manuscript renderings
+/manuscript/*.pdf
