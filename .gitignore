@@ -95,7 +95,7 @@ dmypy.json
 .pyre/
 
 # Quarto stuff
-/.quarto/
+.quarto/
 _output/
 .figures/
 *.quarto_ipynb
