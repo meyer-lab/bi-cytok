@@ -127,10 +127,12 @@ affinities_melted = affinities_df.melt(
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from bicytok.figure_styles import COLORS, FIGSIZE, categorical_colors, set_tick_count
+from bicytok.figure_styles import COLORS, FIGSIZE, set_tick_count
 
 fig, ax = plt.subplots(figsize=FIGSIZE["single_panel"])
-sns.boxplot(x="target_proportion", y="KL_div", data=metrics_df, color=COLORS[TARG_CELL], ax=ax)
+sns.boxplot(
+    x="target_proportion", y="KL_div", data=metrics_df, color=COLORS[TARG_CELL], ax=ax
+)
 ax.set_xlabel("Target Cell Proportion")
 ax.set_ylabel("KL Divergence")
 set_tick_count(ax)
@@ -140,22 +142,27 @@ plt.show()
 
 ```{python}
 #| label: fig-targ-prop-emd
-
 fig, ax = plt.subplots(figsize=FIGSIZE["single_panel"])
-sns.boxplot(x="target_proportion", y="EMD", data=metrics_df, color=COLORS[TARG_CELL], ax=ax)
+sns.boxplot(
+    x="target_proportion", y="EMD", data=metrics_df, color=COLORS[TARG_CELL], ax=ax
+)
 ax.set_xlabel("Target Cell Proportion")
 ax.set_ylabel("EMD")
-set_tick_count(ax) 
+set_tick_count(ax)
 plt.tight_layout()
 plt.show()
-
 ```
 
 ```{python}
 #| label: fig-targ-prop-selec
-
 fig, ax = plt.subplots(figsize=FIGSIZE["single_panel"])
-sns.boxplot(x="target_proportion", y="selectivity", data=metrics_df, color=COLORS[TARG_CELL], ax=ax)
+sns.boxplot(
+    x="target_proportion",
+    y="selectivity",
+    data=metrics_df,
+    color=COLORS[TARG_CELL],
+    ax=ax,
+)
 set_tick_count(ax)
 plt.xlabel("Target Cell Proportion")
 plt.ylabel("Selectivity")

@@ -398,7 +398,9 @@ def build_selgain_flow(
     return transition_from_matched(matched, len(SEL_GAIN_CAT_NAMES))
 
 
-def build_pin_gain_flow(scan_a, scan_b, gain_cutoff=GAIN_HIGH_CUTOFF, pinned_only=False):
+def build_pin_gain_flow(
+    scan_a, scan_b, gain_cutoff=GAIN_HIGH_CUTOFF, pinned_only=False
+):
     """Compute the Kx*-pinning/gain quadrant transition matrix between two scans.
 
     pinned_only restricts to pairs classified Kx*-pinned (categories 2 or 3, i.e.

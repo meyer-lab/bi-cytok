@@ -229,18 +229,10 @@ print(f"Total non-synergistic pairs across all cell types: {len(all_nonsynergy_d
 ```{python}
 #| label: synergy-scatter-setup
 # ── Shared plotting setup for the combined scatter and frequency panel ────────
-import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.colors import LinearSegmentedColormap
 
 from bicytok.figure_styles import (
-    COLORBAR_FRACTION,
-    COLORBAR_PAD,
     COLORS,
-    FIGSIZE,
-    GRID_ALPHA,
-    GRID_LINESTYLE,
-    LINE_WIDTH_AGGREGATE,
-    POINT_SIZE_XS,
     apply_style,
 )
 
@@ -288,7 +280,11 @@ if not all_synergy_df.empty:
     )
 
     plt.colorbar(
-        sc_s, ax=ax_s, label="Synergy gain", fraction=COLORBAR_FRACTION, pad=COLORBAR_PAD
+        sc_s,
+        ax=ax_s,
+        label="Synergy gain",
+        fraction=COLORBAR_FRACTION,
+        pad=COLORBAR_PAD,
     )
     ax_s.set_xlim(0.475, 1.01)
     ax_s.set_ylim(0.475, 1.01)

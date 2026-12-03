@@ -146,7 +146,7 @@ avg_times = (
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-from bicytok.figure_styles import COLORS, FIGSIZE, categorical_colors
+from bicytok.figure_styles import COLORS, FIGSIZE
 
 plt.figure(figsize=FIGSIZE["single_panel"])
 sns.boxplot(x="sample_size", y="KL_div", data=metrics_df, color=COLORS[targ_cell])

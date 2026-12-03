@@ -54,7 +54,6 @@ from bicytok.figure_styles import (
     FONT_SIZE_ANNOT,
     GRID_ALPHA,
     apply_style,
-    categorical_colors,
 )
 from bicytok.scan_runners import (
     load_KL_EMD_scan_results,
@@ -601,7 +600,9 @@ def plot_weak_singlet_prevalence(df):
 opt_selec, _, _, selec_receptors, selec_cell_types = load_selec_scan_results(SELEC_SCAN)
 with open(os.path.splitext(SELEC_SCAN)[0] + ".yaml") as f:
     selec_signal = yaml.safe_load(f)["binding_model"]["signal_receptor"]
-selec_signal = "Prototype_Signal_Receptor" if selec_signal == "prototype" else selec_signal
+selec_signal = (
+    "Prototype_Signal_Receptor" if selec_signal == "prototype" else selec_signal
+)
 selec_signal_idx = selec_receptors.index(selec_signal)
 
 # KL divergence and EMD: no signal receptor to exclude.
@@ -612,7 +613,11 @@ KL_results, EMD_results, dist_receptors, dist_cell_types = load_KL_EMD_scan_resu
 df_weak = pd.concat(
     [
         weak_singlet_prevalence(
-            opt_selec, selec_receptors, selec_cell_types, "Selectivity", selec_signal_idx
+            opt_selec,
+            selec_receptors,
+            selec_cell_types,
+            "Selectivity",
+            selec_signal_idx,
         ),
         weak_singlet_prevalence(
             KL_results, dist_receptors, dist_cell_types, "KL_Divergence"
