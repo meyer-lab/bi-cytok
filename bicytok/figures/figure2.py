@@ -119,11 +119,13 @@ def bootstrap_metrics(
     targets: tuple = tuple(TARGETS),
     dose: float = DOSE,
     seed: int = SEED,
+    cell_categorization: str = CELL_CATEGORIZATION,
+    init_vals: tuple = tuple(BOOTSTRAP_INIT),
 ) -> pd.DataFrame:
     """KL divergence, EMD and selectivity of the target receptor pair over
     `resamples` resamples (with replacement) of each `key: (target cells,
     off-target cells)` in `group_sizes`."""
-    cite, cell_types = importCITE(CELL_CATEGORIZATION)
+    cite, cell_types = importCITE(cell_categorization)
     df = cite[[signal, *targets]].assign(**{"Cell Type": cell_types})
     is_targ = df["Cell Type"] == targ_cell
     rng = np.random.default_rng(seed)
@@ -150,7 +152,7 @@ def bootstrap_metrics(
                 offTargRecs=recs[~targ_mask],
                 dose=dose,
                 valencies=np.array([[1, 1, 1]]),
-                init_vals=BOOTSTRAP_INIT,
+                init_vals=np.array(init_vals),
             )
             rows.append(
                 {
@@ -171,11 +173,13 @@ def scaling_metrics(
     signal: str = SIGNAL_RECEPTOR,
     n_cells: int = SCALE_SAMPLE_SIZE,
     valency: int = SCALE_VALENCY,
+    cell_categorization: str = CELL_CATEGORIZATION,
+    init_vals: tuple = tuple(SCALE_INIT),
     dose: float = DOSE,
 ) -> pd.DataFrame:
     """Selectivity, EMD and KL divergence as each receptor's counts are
     multiplied by each conversion factor."""
-    cite, cell_types = importCITE(CELL_CATEGORIZATION)
+    cite, cell_types = importCITE(cell_categorization)
     cite["Cell Type"] = cell_types
     sample = sample_receptor_abundances(cite, n_cells, targ_cell)
     targ_mask = (sample["Cell Type"] == targ_cell).to_numpy()
@@ -190,7 +194,7 @@ def scaling_metrics(
                 valencies=np.array([[valency, valency]]),
                 affinity_bounds=(6, 12),
                 Kx_star_bounds=(-15, -3),
-                init_vals=SCALE_INIT,
+                init_vals=np.array(init_vals),
             )
             KL_div, EMD = calculate_KL_EMD(
                 recs[targ_mask, 1:], recs[~targ_mask, 1:], reg_strength=None
