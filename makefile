@@ -1,12 +1,21 @@
 SHELL := /bin/bash
 
-.PHONY: clean test all testprofile pyright ruff-check-figures ruff-format-figures ruff-check-all ruff-format-all
+.PHONY: clean test all figures testprofile pyright ruff-check-figures ruff-format-figures ruff-check-all ruff-format-all
 
 all: .venv
 	source .venv/bin/activate && \
 	find figures -name "*.qmd" | while read -r f; do \
 		QUARTO_PYTHON=.venv/bin/python quarto render "$$f" --to typst; \
 	done
+
+# Manuscript figures (bicytok/figures/figure*.py) into output/; FMT=svg or FMT=pdf
+# for vector output
+FMT ?= png
+figureDeps = $(filter-out $(wildcard bicytok/figures/figure*.py),$(wildcard bicytok/figures/*.py))
+figures: $(patsubst bicytok/figures/figure%.py,output/figure%.$(FMT),$(wildcard bicytok/figures/figure*.py))
+
+output/figure%.$(FMT): bicytok/figures/figure%.py $(figureDeps)
+	uv run fbuild $* --$(FMT)
 
 clean:
 	rm -rf _output

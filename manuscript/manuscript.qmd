@@ -43,6 +43,9 @@ abstract: |
 Funding: "This work was supported by NIAID"
 bibliography: bibliography.bib
 csl: styles/nature.csl
+# Panel letters written by fbuild, referenced by the panel/fig shortcodes
+metadata-files: [figures/_panels.yml]
+shortcodes: [_panels.lua]
 ---
 
 ```{=typst}

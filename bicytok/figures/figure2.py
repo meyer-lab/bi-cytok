@@ -1,0 +1,207 @@
+"""Figure 2: A mechanistic model is necessary to evaluate the binding selectivity space."""
+
+import numpy as np
+import pandas as pd
+import seaborn as sns
+
+from ..distance_metric_funcs import KL_EMD_2D, calculate_KL_EMD
+from ..imports import importCITE, sample_receptor_abundances
+from ..selectivity_funcs import optimize_affs
+from . import common, data, plots, style
+
+LAYOUT = [
+    ["bootstrap_kl", "bootstrap_emd", "bootstrap_selec"],
+    ["proportion_kl", "proportion_emd", "proportion_selec"],
+    ["scale_selec", "scale_emd", "scale_kl"],
+    ["scan_emd_kl", "scan_selec_kl", "scan_selec_emd"],
+    ["_cell_types"] * 3,
+]
+HEIGHT_RATIOS = [1, 1, 1, 1.3, 0.55]
+HEIGHT = 8.6  # in
+
+TARG_CELL = "Treg"
+SIGNAL_RECEPTOR = "CD122"
+TARGETS = ["CD27", "CD4-1"]
+DOSE = 1e-10
+CELL_CATEGORIZATION = "CellType2"
+SEED = 0
+
+# Bootstrap: metric spread over resamples of fixed size, then of fixed total
+# size with a varying target cell proportion
+SAMPLE_SIZES = [50, 100, 500, 1000, 5000]
+SAMPLE_SIZE_RESAMPLES = 50
+PROPORTION_TOTAL = 2500
+TARGET_PROPORTIONS = [0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99]
+PROPORTION_RESAMPLES = 10
+BOOTSTRAP_INIT = [6.0, 7.0, 7.0, -9.0]
+
+# Scale invariance: metrics as one receptor's counts are multiplied by a factor
+SCALE_SAMPLE_SIZE = 1000
+SCALE_RECEPTORS = ["CD25", "CD4-1", "CD27"]
+SCALE_VALENCY = 1
+CONVERSION_FACTORS = np.logspace(-1, 8, num=10)
+SCALE_INIT = [6.0, 7.0, -9.0]
+
+SCAN_PANELS = {
+    "scan_emd_kl": ("EMD", "KL"),
+    "scan_selec_kl": ("Selectivity", "KL"),
+    "scan_selec_emd": ("Selectivity", "EMD"),
+}
+
+METRIC_LABELS = {"KL_div": "KL Divergence", "EMD": "EMD", "selectivity": "Selectivity"}
+
+
+def makeFigure():
+    fig, axd = common.panel_figure(LAYOUT, HEIGHT, height_ratios=HEIGHT_RATIOS)
+
+    sizes = {s: (s // 2, s - s // 2) for s in SAMPLE_SIZES}
+    boot = bootstrap_metrics(sizes, SAMPLE_SIZE_RESAMPLES)
+    props = {
+        p: (int(PROPORTION_TOTAL * p), PROPORTION_TOTAL - int(PROPORTION_TOTAL * p))
+        for p in TARGET_PROPORTIONS
+    }
+    prop = bootstrap_metrics(props, PROPORTION_RESAMPLES)
+    for metric, name in (("KL_div", "kl"), ("EMD", "emd"), ("selectivity", "selec")):
+        bootstrap_box(axd[f"bootstrap_{name}"], boot, metric, "Sample Size")
+        bootstrap_box(axd[f"proportion_{name}"], prop, metric, "Target Cell Proportion")
+
+    scale = scaling_metrics()
+    scale_line(axd["scale_selec"], scale, "selectivity", "Optimal Selectivity", True)
+    scale_line(axd["scale_emd"], scale, "EMD", "EMD", True)
+    scale_line(axd["scale_kl"], scale, "KL_div", "KL Divergence", False)
+    axd["scale_selec"].legend(title="Target Receptor")
+
+    cell_types = set()
+    for panel, (a, b) in SCAN_PANELS.items():
+        df = data.metric_comparison(a, b)
+        plots.metric_comparison_scatter(axd[panel], df, a, b)
+        cell_types.update(df["cell_type"])
+    plots.cell_type_legend(axd["_cell_types"], cell_types, ncol=6)
+
+    common.label_panels(fig, axd)
+    return fig
+
+
+def bootstrap_box(ax, metrics: pd.DataFrame, metric: str, xlabel: str) -> None:
+    sns.boxplot(metrics, x="key", y=metric, color=style.COLORS[TARG_CELL], ax=ax)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(METRIC_LABELS[metric])
+    style.set_tick_count(ax, n_x=None)
+
+
+def scale_line(ax, scale: pd.DataFrame, metric: str, ylabel: str, log_y: bool):
+    for color, (receptor, sub) in zip(
+        style.categorical_colors(len(SCALE_RECEPTORS)),
+        scale.groupby("receptor", sort=False),
+        strict=True,
+    ):
+        ax.plot(
+            sub["factor"],
+            sub[metric],
+            marker="o",
+            color=color,
+            label=f"{receptor} (Valency: {SCALE_VALENCY * 2})",
+        )
+    ax.axvline(1, ls="--", color="black", alpha=0.5)
+    ax.set_xscale("log")
+    if log_y:
+        ax.set_yscale("log")
+    ax.set_xlabel("Conversion Factor")
+    ax.set_ylabel(ylabel)
+
+
+@common.cache
+def bootstrap_metrics(
+    group_sizes: dict,
+    resamples: int,
+    targ_cell: str = TARG_CELL,
+    signal: str = SIGNAL_RECEPTOR,
+    targets: tuple = tuple(TARGETS),
+    dose: float = DOSE,
+    seed: int = SEED,
+) -> pd.DataFrame:
+    """KL divergence, EMD and selectivity of the target receptor pair over
+    `resamples` resamples (with replacement) of each `key: (target cells,
+    off-target cells)` in `group_sizes`."""
+    cite, cell_types = importCITE(CELL_CATEGORIZATION)
+    df = cite[[signal, *targets]].assign(**{"Cell Type": cell_types})
+    is_targ = df["Cell Type"] == targ_cell
+    rng = np.random.default_rng(seed)
+    rows = []
+    for key, (n_targ, n_off) in group_sizes.items():
+        for _ in range(resamples):
+            sample = pd.concat(
+                [
+                    df[is_targ].sample(
+                        min(n_targ, is_targ.sum()), replace=True, random_state=rng
+                    ),
+                    df[~is_targ].sample(
+                        min(n_off, (~is_targ).sum()), replace=True, random_state=rng
+                    ),
+                ]
+            )
+            targ_mask = (sample["Cell Type"] == targ_cell).to_numpy()
+            KL_div, EMD = KL_EMD_2D(
+                sample[list(targets)].to_numpy(), targ_mask, ~targ_mask, calc_1D=False
+            )
+            recs = sample[[signal, *targets]].to_numpy()
+            opt_selec, _, _ = optimize_affs(
+                targRecs=recs[targ_mask],
+                offTargRecs=recs[~targ_mask],
+                dose=dose,
+                valencies=np.array([[1, 1, 1]]),
+                init_vals=BOOTSTRAP_INIT,
+            )
+            rows.append(
+                {
+                    "key": key,
+                    "KL_div": KL_div[1, 0],
+                    "EMD": EMD[1, 0],
+                    "selectivity": 1 / opt_selec,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+@common.cache
+def scaling_metrics(
+    receptors: tuple = tuple(SCALE_RECEPTORS),
+    factors: np.ndarray = CONVERSION_FACTORS,
+    targ_cell: str = TARG_CELL,
+    signal: str = SIGNAL_RECEPTOR,
+    n_cells: int = SCALE_SAMPLE_SIZE,
+    valency: int = SCALE_VALENCY,
+    dose: float = DOSE,
+) -> pd.DataFrame:
+    """Selectivity, EMD and KL divergence as each receptor's counts are
+    multiplied by each conversion factor."""
+    cite, cell_types = importCITE(CELL_CATEGORIZATION)
+    cite["Cell Type"] = cell_types
+    sample = sample_receptor_abundances(cite, n_cells, targ_cell)
+    targ_mask = (sample["Cell Type"] == targ_cell).to_numpy()
+    rows = []
+    for receptor in receptors:
+        for factor in factors:
+            recs = sample[[signal, receptor]].to_numpy() * [1, factor]
+            opt_selec, _, _ = optimize_affs(
+                targRecs=recs[targ_mask],
+                offTargRecs=recs[~targ_mask],
+                dose=dose,
+                valencies=np.array([[valency, valency]]),
+                affinity_bounds=(6, 12),
+                Kx_star_bounds=(-15, -3),
+                init_vals=SCALE_INIT,
+            )
+            KL_div, EMD = calculate_KL_EMD(
+                recs[targ_mask, 1:], recs[~targ_mask, 1:], reg_strength=None
+            )
+            rows.append(
+                {
+                    "receptor": receptor,
+                    "factor": factor,
+                    "selectivity": 1 / opt_selec,
+                    "EMD": EMD,
+                    "KL_div": KL_div,
+                }
+            )
+    return pd.DataFrame(rows)
