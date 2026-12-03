@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: clean test all figures testprofile pyright ruff-check-figures ruff-format-figures ruff-check-all ruff-format-all
+.PHONY: clean test all figures exploratory testprofile pyright ruff-check-figures ruff-format-figures ruff-check-all ruff-format-all
 
 all: .venv
 	source .venv/bin/activate && \
@@ -17,6 +17,12 @@ figures: $(patsubst bicytok/figures/figure%.py,$(figureDir)/figure%.$(FMT),$(wil
 
 $(figureDir)/figure%.$(FMT): bicytok/figures/figure%.py $(figureDeps)
 	uv run fbuild $* --$(FMT) $(if $(TMP),--tmp)
+
+# Every exploratory analysis (bicytok/figures/exploratory/), always rebuilt
+exploratory:
+	for f in $$(find bicytok/figures/exploratory -name "*.py" ! -name "__init__.py" | sort); do \
+		uv run fbuild $${f#bicytok/figures/} --$(FMT) $(if $(TMP),--tmp) || exit 1; \
+	done
 
 clean:
 	rm -rf _output
