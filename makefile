@@ -9,13 +9,14 @@ all: .venv
 	done
 
 # Manuscript figures (bicytok/figures/figure*.py) into output/; FMT=svg or FMT=pdf
-# for vector output
+# for vector output, TMP=1 for an exploratory build into output/tmp/
 FMT ?= png
+figureDir = output$(if $(TMP),/tmp)
 figureDeps = $(filter-out $(wildcard bicytok/figures/figure*.py),$(wildcard bicytok/figures/*.py))
-figures: $(patsubst bicytok/figures/figure%.py,output/figure%.$(FMT),$(wildcard bicytok/figures/figure*.py))
+figures: $(patsubst bicytok/figures/figure%.py,$(figureDir)/figure%.$(FMT),$(wildcard bicytok/figures/figure*.py))
 
-output/figure%.$(FMT): bicytok/figures/figure%.py $(figureDeps)
-	uv run fbuild $* --$(FMT)
+$(figureDir)/figure%.$(FMT): bicytok/figures/figure%.py $(figureDeps)
+	uv run fbuild $* --$(FMT) $(if $(TMP),--tmp)
 
 clean:
 	rm -rf _output
