@@ -9,21 +9,28 @@ manuscript live under `exploratory/`. Panels are axes named in a mosaic layout
 
 `fbuild 2` saves figure2.py's figure to output/figure2.<ext> and records its
 panel letters in output/_panels.yml, read by the manuscript's `panel`/`fig`
-shortcodes. `fbuild exploratory/scanning_analyses/scan_synergy` builds an
-exploratory module, whose `makeFigure()` may return a dict of named figures,
-saved as output/exploratory/scanning_analyses/scan_synergy/<name>.<ext>.
-Slow computations are cached (`cache`) per build in output/cache/<build>/.
-With --tmp, all of this goes to output/tmp/ instead, leaving output/ untouched.
+shortcodes. `fbuild scan_synergy` finds and builds the exploratory module
+exploratory/scanning_analyses/scan_synergy.py, whose `makeFigure()` may return
+a dict of named figures, saved as
+output/exploratory/scanning_analyses/scan_synergy/<name>.<ext>. Slow
+computations are cached (`cache`) per build in output/cache/<build>/. With
+--tmp, all of this goes to output/tmp/ instead, leaving output/ untouched.
+Caches do not see changes to code a cached function calls, but reading an
+entry warns if a bicytok module loaded when it was computed has since changed.
+`fprune <figure or function>` then deletes the stale entries and figure files
+(`fprune` alone, all; --cache or --figure, only those).
 """
 
 import argparse
 import functools
+import hashlib
 import importlib
 import inspect
 import pickle
 import platform
 import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime
 from importlib.metadata import version
@@ -42,9 +49,13 @@ from . import style
 
 matplotlib.use("AGG")
 
-REPO_DIR = Path(__file__).parents[2]
+FIGURES_DIR = Path(__file__).parent
+REPO_DIR = FIGURES_DIR.parents[1]
 OUTPUT_DIR = REPO_DIR / "output"
 TMP_SUBDIR = "tmp"
+OUTPUT_ROOTS = (OUTPUT_DIR, OUTPUT_DIR / TMP_SUBDIR)
+CACHE_ROOTS = tuple(r / "cache" for r in OUTPUT_ROOTS)
+EXPLORATORY_DIR = "exploratory"
 FORMATS = ("png", "svg", "pdf")
 UNLETTERED_PREFIX = "_"  # mosaic names starting with this get no letter (legends)
 PROVENANCE_PACKAGES = ["numpy", "pandas", "scipy", "jax", "jaxopt", "pot", "matplotlib"]
@@ -55,10 +66,10 @@ _BUILD = {"name": "", "output": OUTPUT_DIR, "used": set()}
 
 def main():
     """Build a figure: `fbuild 2`, `fbuild S_scan_outliers --svg`,
-    `fbuild exploratory/scanning_analyses/scan_synergy --tmp`."""
+    `fbuild scan_synergy --tmp`."""
     parser = argparse.ArgumentParser(description=main.__doc__)
     parser.add_argument(
-        "figure", help="figure ID (2 builds figure2.py) or exploratory module path"
+        "figure", help="figure ID (2 builds figure2.py) or exploratory module name"
     )
     parser.add_argument(
         "--tmp", action="store_true", help="build into output/tmp/ with its own cache"
@@ -70,8 +81,8 @@ def main():
     ext = args.ext or FORMATS[0]
 
     start = time.time()
-    manuscript = "/" not in args.figure
-    name = f"figure{args.figure}" if manuscript else args.figure.removesuffix(".py")
+    name = figure_module(args.figure) or parser.error(f"no figure {args.figure!r}")
+    manuscript = "/" not in name
     output = OUTPUT_DIR / TMP_SUBDIR if args.tmp else OUTPUT_DIR
     _BUILD.update(name=name, output=output)
     style.apply_style()
@@ -88,9 +99,81 @@ def main():
         for fig_name, fig in figs.items():
             fig.savefig(path / f"{fig_name}.{ext}")
     if manuscript:
-        record_panel_letters(output / "_panels.yml", args.figure, figs)
+        record_panel_letters(output / "_panels.yml", name.removeprefix("figure"), figs)
     prune_cache()
     print(f"Saved {path} in {time.time() - start:.1f} s")
+
+
+def prune():
+    """Delete built figure files and cached results, main and tmp, so they are
+    rebuilt: `fprune` all of them, `fprune 2` or `fprune scan_synergy` a
+    figure's (with identical cache entries other builds hold, which would
+    otherwise be copied back), `fprune bootstrap_metrics` a cached function's
+    entries in every build."""
+    parser = argparse.ArgumentParser(description=prune.__doc__)
+    parser.add_argument(
+        "target", nargs="?", help="figure ID, exploratory module or function name"
+    )
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument("--cache", action="store_true", help="only cached results")
+    only.add_argument("--figure", action="store_true", help="only figure files")
+    args = parser.parse_args()
+    name = args.target and figure_module(args.target)
+    doomed = []
+    if not args.figure:
+        doomed += _cache_folders(args.target, name)
+    if not args.cache and (name or not args.target):
+        doomed += _figure_files(name)
+    if args.target and not name and not doomed:
+        parser.error(f"nothing matches {args.target!r}")
+    for path in doomed:
+        if path.exists():
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+            print(f"Deleted {path.relative_to(REPO_DIR)}")
+
+
+def _cache_folders(target: str | None, name: str | None) -> list[Path]:
+    """Cache folders of all builds, of figure module `name`, or of cached
+    function `target`."""
+    if target is None:
+        return list(CACHE_ROOTS)
+    if name:
+        entries = {
+            e.relative_to(r / name) for r in CACHE_ROOTS for e in (r / name).glob("*/*")
+        }
+        shared = [d for r in CACHE_ROOTS for e in entries for d in r.glob(f"**/{e}")]
+        return [r / name for r in CACHE_ROOTS] + shared
+    return [
+        d
+        for r in CACHE_ROOTS
+        for d in r.glob(f"**/{target}")
+        if any(d.glob("*/result.pkl"))
+    ]
+
+
+def _figure_files(name: str | None) -> list[Path]:
+    """Built figure files of all figures, or of figure module `name`."""
+    if name is None:
+        return [
+            path
+            for r in OUTPUT_ROOTS
+            for ext in FORMATS
+            for path in r.glob(f"figure*.{ext}")
+        ] + [r / EXPLORATORY_DIR for r in OUTPUT_ROOTS]
+    suffixes = ("", *(f".{ext}" for ext in FORMATS))  # "": a dict build's folder
+    return [r / f"{name}{s}" for r in OUTPUT_ROOTS for s in suffixes]
+
+
+def figure_module(figure: str) -> str | None:
+    """Module path in this package of a figure ID (`2` is figure2) or
+    exploratory module name, if there is one."""
+    figure = figure.removesuffix(".py")
+    if (FIGURES_DIR / f"figure{figure}.py").exists():
+        return f"figure{figure}"
+    matches = list((FIGURES_DIR / EXPLORATORY_DIR).rglob(f"{figure}.py"))
+    if len(matches) > 1:
+        raise SystemExit(f"{len(matches)} exploratory modules are named {figure!r}")
+    return matches[0].relative_to(FIGURES_DIR).with_suffix("").as_posix() if matches else None
 
 
 def cache(func):
@@ -99,7 +182,8 @@ def cache(func):
     them change. An entry another build already computed (or, with --tmp, the
     main output's) is copied rather than recomputed. A provenance record is
     saved beside each new entry. Pass module constants as default arguments,
-    so that changing one is seen."""
+    so that changing one is seen. Reading an entry warns of changes since to
+    the other bicytok code then loaded (`_upstream_sources`)."""
 
     source = inspect.getsource(func)  # as imported, even if edited mid-build
 
@@ -117,6 +201,7 @@ def cache(func):
             if found:
                 shutil.copytree(found[0], folder)
         if folder.exists():
+            _warn_if_upstream_changed(func.__name__, folder)
             return pickle.loads((folder / "result.pkl").read_bytes())
         start = time.time()
         result = func(*args, **kwargs)
@@ -145,6 +230,34 @@ def _build_cache() -> Path:
     return _BUILD["output"] / "cache" / _BUILD["name"]
 
 
+def _warn_if_upstream_changed(func_name: str, folder: Path) -> None:
+    provenance = yaml.safe_load((folder / "provenance.yaml").read_text())
+    recorded = provenance.get("upstream_sources", {})
+    changed = [f for f, h in recorded.items() if _file_hash(REPO_DIR / f) != h]
+    if changed:
+        print(
+            f"Warning: {', '.join(changed)} changed since {func_name}'s cached "
+            f"result was computed; `fprune {func_name}` recomputes it if affected"
+        )
+
+
+def _upstream_sources(func) -> dict[str, str | None]:
+    """Source hash of each loaded bicytok module other than `func`'s own (its
+    code is in the cache key) and the build machinery: code `func` may use."""
+    package = __name__.split(".")[0]
+    ignored = {func.__module__, __name__, style.__name__}
+    files = {
+        Path(m.__file__)
+        for n, m in list(sys.modules.items())
+        if n.split(".")[0] == package and n not in ignored and getattr(m, "__file__", None)
+    }
+    return {str(f.relative_to(REPO_DIR)): _file_hash(f) for f in sorted(files)}
+
+
+def _file_hash(path: Path) -> str | None:
+    return hashlib.sha1(path.read_bytes()).hexdigest() if path.exists() else None
+
+
 def _provenance(func, arguments: dict, duration: float) -> dict:
     """What a cache entry was computed from: arguments, code version (the
     commit and any uncommitted changes), package versions, and when."""
@@ -164,6 +277,7 @@ def _provenance(func, arguments: dict, duration: float) -> dict:
         "duration_s": round(duration, 1),
         "commit": git("rev-parse", "HEAD"),
         "uncommitted_changes": git("status", "--porcelain").splitlines(),
+        "upstream_sources": _upstream_sources(func),
         "python": platform.python_version(),
         "packages": {p: version(p) for p in PROVENANCE_PACKAGES},
     }
