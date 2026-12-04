@@ -17,7 +17,7 @@ format:
 
 # Panel letters written by fbuild, referenced by the panel/fig shortcodes
 metadata-files: [output/_panels.yml]
-shortcodes: [manuscript/_panels.lua]
+shortcodes: [manuscript/styles/_panels.lua]
 
 crossref:
   custom:
