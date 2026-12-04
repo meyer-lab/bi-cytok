@@ -1,4 +1,5 @@
-"""Data shared across figures: scan result locations and loaders."""
+"""Data shared across figures: scan results, CITE-seq cell samples, and the
+binding model selectivity of receptor combinations."""
 
 import functools
 from dataclasses import dataclass
@@ -8,6 +9,14 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from ..imports import (
+    filter_receptor_abundances,
+    importCITE,
+    sample_receptor_abundances,
+)
+from ..selectivity_funcs import optimize_affs
+
+CELL_CATEGORIZATION = "CellType2"
 DATA_DIR = Path("/home/sama/receptor_sweep_data")
 
 # Scan results: a CSV (one row per cell type and receptor pair) with a YAML of
@@ -124,3 +133,63 @@ def metric_comparison(
     if cell_types is not None:
         df = df[df["cell_type"].isin(cell_types)]
     return df.reset_index(drop=True)
+
+
+def cite_cells(
+    cell_categorization: str = CELL_CATEGORIZATION, receptors: list[str] | None = None
+) -> pd.DataFrame:
+    """CITE-seq counts of `receptors` (default all) with a "Cell Type" column."""
+    cite, cell_types = importCITE(cell_categorization)
+    if receptors is not None:
+        cite = cite[receptors]
+    return cite.assign(**{"Cell Type": cell_types})
+
+
+def sample_cells(
+    sample_size: int,
+    targ_cell: str,
+    cell_categorization: str = CELL_CATEGORIZATION,
+    **sample_kwargs,
+) -> pd.DataFrame:
+    """`sample_size` CITE-seq cells, half of them `targ_cell` (see
+    `sample_receptor_abundances`, which `sample_kwargs` go to)."""
+    cite = cite_cells(cell_categorization)
+    assert targ_cell in set(cite["Cell Type"])
+    return sample_receptor_abundances(
+        cite, min(sample_size, cite.shape[0]), targ_cell, **sample_kwargs
+    )
+
+
+def sample_filtered(
+    cite: pd.DataFrame,
+    targ_cell: str,
+    sample_size: int,
+    balance: bool = False,
+    whitelist: list[str] | None = None,
+    mock_signal: bool = False,
+) -> tuple[pd.DataFrame, list[str], np.ndarray]:
+    """Sampled cells of `cite` with the receptors passing
+    `filter_receptor_abundances` (plus `whitelist`), those receptors (sorted:
+    the filter returns them in set order), and the target cell mask."""
+    assert targ_cell in set(cite["Cell Type"])
+    sample = sample_receptor_abundances(
+        CITE_DF=cite,
+        numCells=min(sample_size, cite.shape[0]),
+        targCellType=targ_cell,
+        balance=balance,
+        insert_mock_signal_rec=mock_signal,
+    )
+    filtered = filter_receptor_abundances(sample, targ_cell, whitelist=whitelist)
+    receptors = sorted(c for c in filtered.columns if c != "Cell Type")
+    return filtered, receptors, (filtered["Cell Type"] == targ_cell).to_numpy()
+
+
+def optimal_selectivity(
+    recs: np.ndarray, targ_mask: np.ndarray, dose: float, valencies, **opt_kwargs
+) -> tuple[float, np.ndarray, float]:
+    """Optimal selectivity (target over off-target binding), affinities and Kx*
+    of a complex of `valencies` binding the receptor abundance columns `recs`."""
+    opt_selec, affs, kx_star = optimize_affs(
+        recs[targ_mask], recs[~targ_mask], dose, np.array(valencies), **opt_kwargs
+    )
+    return 1 / opt_selec, affs, kx_star

@@ -101,11 +101,13 @@ def cache(func):
     saved beside each new entry. Pass module constants as default arguments,
     so that changing one is seen."""
 
+    source = inspect.getsource(func)  # as imported, even if edited mid-build
+
     @functools.wraps(func)
     def cached(*args, **kwargs):
         bound = inspect.signature(func).bind(*args, **kwargs)
         bound.apply_defaults()
-        key = joblib.hash((inspect.getsource(func), bound.arguments))
+        key = joblib.hash((source, bound.arguments))
         entry = Path(func.__name__) / key
         folder = _build_cache() / entry
         _BUILD["used"].add(folder)

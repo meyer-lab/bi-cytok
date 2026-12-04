@@ -5,7 +5,6 @@ from matplotlib.axes import Axes
 from matplotlib.lines import Line2D
 
 from . import style
-from .data import METRICS
 
 COMPARISON_POINT_ALPHA = 0.35
 
@@ -13,12 +12,13 @@ COMPARISON_POINT_ALPHA = 0.35
 def metric_comparison_scatter(
     ax: Axes,
     df: pd.DataFrame,
-    metric_a: str,
-    metric_b: str,
+    xlabel: str,
+    ylabel: str,
     stars: bool = True,
     stack_order: tuple[str, ...] = (),
 ) -> None:
-    """Each receptor pair of `df` (`data.metric_comparison`) at its two metric
+    """Each receptor pair of `df` (`data.metric_comparison`: columns
+    `cell_type`, `s1`, `s2`) at its two metric
     values, colored by cell type, starring each cell type's top pair per axis.
     Cell types in `stack_order` are drawn last, on top."""
     cell_types = sorted(df["cell_type"].unique(), key=style.CELL_TYPES.index)
@@ -50,12 +50,23 @@ def metric_comparison_scatter(
             linewidths=style.LINE_WIDTH_THIN,
             zorder=5,
         )
-    ax.set_xlabel(METRICS[metric_a][2])
-    ax.set_ylabel(METRICS[metric_b][2])
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
 
 
 def cell_type_legend(ax: Axes, cell_types, stars: bool = True, **kwargs) -> None:
     """A legend of `cell_types`' colors (and the top-pair star) filling `ax`."""
+    ax.set_axis_off()
+    ax.legend(
+        handles=cell_type_handles(cell_types, stars),
+        loc="center",
+        frameon=False,
+        **kwargs,
+    )
+
+
+def cell_type_handles(cell_types, stars: bool = True) -> list[Line2D]:
+    """Legend handles of `cell_types`' colors, and the top-pair star."""
     handles = [
         Line2D([], [], marker="o", ls="", color=style.CELL_TYPE_COLORS[c], label=c)
         for c in sorted(cell_types, key=style.CELL_TYPES.index)
@@ -74,5 +85,4 @@ def cell_type_legend(ax: Axes, cell_types, stars: bool = True, **kwargs) -> None
                 label="Top pair per axis",
             )
         )
-    ax.set_axis_off()
-    ax.legend(handles=handles, loc="center", frameon=False, **kwargs)
+    return handles

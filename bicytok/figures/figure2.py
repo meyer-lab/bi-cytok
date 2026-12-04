@@ -1,12 +1,14 @@
 """Figure 2: A mechanistic model is necessary to evaluate the binding selectivity space."""
 
+import time
+
 import numpy as np
 import pandas as pd
 import seaborn as sns
 
 from ..distance_metric_funcs import KL_EMD_2D, calculate_KL_EMD
 from ..imports import importCITE, sample_receptor_abundances
-from ..selectivity_funcs import optimize_affs
+from ..selectivity_funcs import get_cell_bindings, optimize_affs
 from . import common, data, plots, style
 
 LAYOUT = [
@@ -34,6 +36,11 @@ PROPORTION_TOTAL = 2500
 TARGET_PROPORTIONS = [0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99]
 PROPORTION_RESAMPLES = 10
 BOOTSTRAP_INIT = [6.0, 7.0, 7.0, -9.0]
+SAMPLE_SIZE_GROUPS = {s: (s // 2, s - s // 2) for s in SAMPLE_SIZES}
+PROPORTION_GROUPS = {
+    p: (int(PROPORTION_TOTAL * p), PROPORTION_TOTAL - int(PROPORTION_TOTAL * p))
+    for p in TARGET_PROPORTIONS
+}
 
 # Scale invariance: metrics as one receptor's counts are multiplied by a factor
 SCALE_SAMPLE_SIZE = 1000
@@ -48,19 +55,15 @@ SCAN_PANELS = {
     "scan_selec_emd": ("Selectivity", "EMD"),
 }
 
+AFFINITIES = ["aff1", "aff2", "aff3"]  # bootstrap_metrics' signal, target affinities
 METRIC_LABELS = {"KL_div": "KL Divergence", "EMD": "EMD", "selectivity": "Selectivity"}
 
 
 def makeFigure():
     fig, axd = common.panel_figure(LAYOUT, HEIGHT, height_ratios=HEIGHT_RATIOS)
 
-    sizes = {s: (s // 2, s - s // 2) for s in SAMPLE_SIZES}
-    boot = bootstrap_metrics(sizes, SAMPLE_SIZE_RESAMPLES)
-    props = {
-        p: (int(PROPORTION_TOTAL * p), PROPORTION_TOTAL - int(PROPORTION_TOTAL * p))
-        for p in TARGET_PROPORTIONS
-    }
-    prop = bootstrap_metrics(props, PROPORTION_RESAMPLES)
+    boot = bootstrap_metrics(SAMPLE_SIZE_GROUPS, SAMPLE_SIZE_RESAMPLES)
+    prop = bootstrap_metrics(PROPORTION_GROUPS, PROPORTION_RESAMPLES)
     for metric, name in (("KL_div", "kl"), ("EMD", "emd"), ("selectivity", "selec")):
         bootstrap_box(axd[f"bootstrap_{name}"], boot, metric, "Sample Size")
         bootstrap_box(axd[f"proportion_{name}"], prop, metric, "Target Cell Proportion")
@@ -74,7 +77,9 @@ def makeFigure():
     cell_types = set()
     for panel, (a, b) in SCAN_PANELS.items():
         df = data.metric_comparison(a, b)
-        plots.metric_comparison_scatter(axd[panel], df, a, b)
+        plots.metric_comparison_scatter(
+            axd[panel], df, data.METRICS[a][2], data.METRICS[b][2]
+        )
         cell_types.update(df["cell_type"])
     plots.cell_type_legend(axd["_cell_types"], cell_types, ncol=6)
 
@@ -89,7 +94,35 @@ def bootstrap_box(ax, metrics: pd.DataFrame, metric: str, xlabel: str) -> None:
     style.set_tick_count(ax, n_x=None)
 
 
-def scale_line(ax, scale: pd.DataFrame, metric: str, ylabel: str, log_y: bool):
+def affinity_box(ax, metrics: pd.DataFrame, xlabel: str) -> None:
+    """Optimal affinities (signal, target 1, target 2) of `bootstrap_metrics`."""
+    affs = metrics.melt(
+        id_vars="key", value_vars=AFFINITIES, var_name="Affinity", value_name="Value"
+    )
+    sns.boxplot(
+        affs,
+        x="key",
+        y="Value",
+        hue="Affinity",
+        palette=style.categorical_colors(len(AFFINITIES)),
+        ax=ax,
+    )
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Affinity Value")
+    ax.legend(title="Affinity")
+
+
+def scale_line(
+    ax,
+    scale: pd.DataFrame,
+    metric: str,
+    ylabel: str,
+    log_y: bool,
+    off_metric: str | None = None,
+):
+    """`metric` against conversion factor per receptor, with `off_metric`
+    (the off-target counterpart) dashed if given."""
+    prefix = f"{TARG_CELL}: " if off_metric else ""
     for color, (receptor, sub) in zip(
         style.categorical_colors(len(SCALE_RECEPTORS)),
         scale.groupby("receptor", sort=False),
@@ -100,8 +133,17 @@ def scale_line(ax, scale: pd.DataFrame, metric: str, ylabel: str, log_y: bool):
             sub[metric],
             marker="o",
             color=color,
-            label=f"{receptor} (Valency: {SCALE_VALENCY * 2})",
+            label=f"{prefix}{receptor} (Valency: {SCALE_VALENCY * 2})",
         )
+        if off_metric:
+            ax.plot(
+                sub["factor"],
+                sub[off_metric],
+                marker="x",
+                ls="--",
+                color=color,
+                label=f"Non-{TARG_CELL}: {receptor}",
+            )
     ax.axvline(1, ls="--", color="black", alpha=0.5)
     ax.set_xscale("log")
     if log_y:
@@ -122,8 +164,9 @@ def bootstrap_metrics(
     cell_categorization: str = CELL_CATEGORIZATION,
     init_vals: tuple = tuple(BOOTSTRAP_INIT),
 ) -> pd.DataFrame:
-    """KL divergence, EMD and selectivity of the target receptor pair over
-    `resamples` resamples (with replacement) of each `key: (target cells,
+    """KL divergence, EMD, selectivity and optimal affinities (signal, target
+    1, target 2) of the target receptor pair, and the time each metric took,
+    over `resamples` resamples (with replacement) of each `key: (target cells,
     off-target cells)` in `group_sizes`."""
     cite, cell_types = importCITE(cell_categorization)
     df = cite[[signal, *targets]].assign(**{"Cell Type": cell_types})
@@ -143,11 +186,14 @@ def bootstrap_metrics(
                 ]
             )
             targ_mask = (sample["Cell Type"] == targ_cell).to_numpy()
+            start = time.time()
             KL_div, EMD = KL_EMD_2D(
                 sample[list(targets)].to_numpy(), targ_mask, ~targ_mask, calc_1D=False
             )
+            distance_time = time.time() - start
             recs = sample[[signal, *targets]].to_numpy()
-            opt_selec, _, _ = optimize_affs(
+            start = time.time()
+            opt_selec, opt_affs, _ = optimize_affs(
                 targRecs=recs[targ_mask],
                 offTargRecs=recs[~targ_mask],
                 dose=dose,
@@ -160,6 +206,9 @@ def bootstrap_metrics(
                     "KL_div": KL_div[1, 0],
                     "EMD": EMD[1, 0],
                     "selectivity": 1 / opt_selec,
+                    **{f"aff{i + 1}": a for i, a in enumerate(opt_affs)},
+                    "model_time": time.time() - start,
+                    "distance_metric_time": distance_time,
                 }
             )
     return pd.DataFrame(rows)
@@ -177,8 +226,9 @@ def scaling_metrics(
     init_vals: tuple = tuple(SCALE_INIT),
     dose: float = DOSE,
 ) -> pd.DataFrame:
-    """Selectivity, EMD and KL divergence as each receptor's counts are
-    multiplied by each conversion factor."""
+    """Selectivity, EMD, KL divergence, optimal affinities and Kx*, and mean
+    bound signal/target receptors on target and off-target cells, as each
+    receptor's counts are multiplied by each conversion factor."""
     cite, cell_types = importCITE(cell_categorization)
     cite["Cell Type"] = cell_types
     sample = sample_receptor_abundances(cite, n_cells, targ_cell)
@@ -187,11 +237,12 @@ def scaling_metrics(
     for receptor in receptors:
         for factor in factors:
             recs = sample[[signal, receptor]].to_numpy() * [1, factor]
-            opt_selec, _, _ = optimize_affs(
+            valencies = np.array([[valency, valency]])
+            opt_selec, opt_affs, opt_kx_star = optimize_affs(
                 targRecs=recs[targ_mask],
                 offTargRecs=recs[~targ_mask],
                 dose=dose,
-                valencies=np.array([[valency, valency]]),
+                valencies=valencies,
                 affinity_bounds=(6, 12),
                 Kx_star_bounds=(-15, -3),
                 init_vals=np.array(init_vals),
@@ -199,6 +250,9 @@ def scaling_metrics(
             KL_div, EMD = calculate_KL_EMD(
                 recs[targ_mask, 1:], recs[~targ_mask, 1:], reg_strength=None
             )
+            bound = get_cell_bindings(recs, opt_affs, dose, valencies, opt_kx_star)
+            targ_bound = bound[targ_mask].mean(axis=0)
+            off_bound = bound[~targ_mask].mean(axis=0)
             rows.append(
                 {
                     "receptor": receptor,
@@ -206,6 +260,13 @@ def scaling_metrics(
                     "selectivity": 1 / opt_selec,
                     "EMD": EMD,
                     "KL_div": KL_div,
+                    "signal_aff": opt_affs[0],
+                    "target_aff": opt_affs[1],
+                    "kx_star": opt_kx_star,
+                    "targ_bound_sig": targ_bound[0],
+                    "off_bound_sig": off_bound[0],
+                    "targ_bound_tar": targ_bound[1],
+                    "off_bound_tar": off_bound[1],
                 }
             )
     return pd.DataFrame(rows)

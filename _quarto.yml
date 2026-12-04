@@ -14,17 +14,15 @@ format:
     include-in-header:
       - manuscript/styles/_subfig-caption-override.typ
       - manuscript/styles/_math-style-override.typ
-jupyter: python3
+
+# Panel letters written by fbuild, referenced by the panel/fig shortcodes
+metadata-files: [output/_panels.yml]
+shortcodes: [manuscript/_panels.lua]
 
 crossref:
   custom:
     - kind: float
       key: suppfig
       reference-prefix: "Figure S"
-
-execute:
-  echo: false
-  warning: true
-  error: false
 
 margin: {left: 2cm, right: 2cm}

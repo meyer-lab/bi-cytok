@@ -294,6 +294,7 @@ def apply_style() -> None:
             "font.family": FONT_FAMILY,
             f"font.{FONT_FAMILY}": [FONT_NAME],
             "svg.fonttype": "none",
+            "mathtext.fontset": "stix",  # Times-like math text (exponents, subscripts)
             "axes.titlesize": FONT_SIZE_TITLE,
             "axes.labelsize": FONT_SIZE_LABEL,
             "xtick.labelsize": FONT_SIZE_TICK,

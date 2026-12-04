@@ -1,12 +1,8 @@
 SHELL := /bin/bash
 
-.PHONY: clean test all figures exploratory testprofile pyright ruff-check-figures ruff-format-figures ruff-check-all ruff-format-all
+.PHONY: clean test all figures exploratory manuscript testprofile pyright ruff-check-all ruff-format-all
 
-all: .venv
-	source .venv/bin/activate && \
-	find figures -name "*.qmd" | while read -r f; do \
-		QUARTO_PYTHON=.venv/bin/python quarto render "$$f" --to typst; \
-	done
+all: figures
 
 # Manuscript figures (bicytok/figures/figure*.py) into output/; FMT=svg or FMT=pdf
 # for vector output, TMP=1 for an exploratory build into output/tmp/
@@ -43,22 +39,12 @@ coverage.xml: .venv
 pyright: .venv
 	uv run pyright bicytok
 
-# Ruff linting and formatting for Quarto figures
-ruff-check-figures: .venv
-	uv run python tools/format_qmd.py check figures
+# Manuscript PDF; render after building the figures it includes
+manuscript: figures
+	quarto render manuscript/manuscript.qmd
 
-ruff-format-figures: .venv
-	uv run python tools/format_qmd.py format figures
-
-# Ruff linting and formatting for all code (including Quarto)
 ruff-check-all: .venv
 	uv run ruff check --fix bicytok
-	uv run ruff check --fix tools
-	uv run ruff check --fix figures
-	uv run python tools/format_qmd.py check figures
 
 ruff-format-all: .venv
 	uv run ruff format bicytok
-	uv run ruff format tools
-	uv run ruff format figures
-	uv run python tools/format_qmd.py format figures
