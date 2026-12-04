@@ -1,8 +1,14 @@
 """Top distance metrics across cell types.
 
 For each cell type (against all other cells, balanced samples), the receptor
-with the highest 1D KL divergence and EMD; bar plots of these per-cell-type
-maxima in descending order.
+with the highest 1D KL divergence and EMD, identifying cell-type-specific
+markers.
+
+Figures:
+- `top_KL`: epitopes with the top KL divergence value for each cell type ("cell
+  type: epitope" on x), in descending order.
+- `top_EMD`: epitopes with the top EMD value for each cell type, same formatting.
+Prints: the sample size and cell types.
 """
 
 import numpy as np

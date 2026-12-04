@@ -1,8 +1,17 @@
 """Figure S3: Outliers of binding model selectivity against distance metrics.
-Each point is a receptor pair for one target cell type, categorized by its residual
-from the metric-vs-metric trend (pairs scoring higher on one metric than the trend
-predicts) and by being high on both axes; the top pairs of each category are
-labeled."""
+Compares two receptor scan metrics across all receptor pairs for a chosen target cell
+type, identifying and labeling the pairs that are outliers relative to the overall
+metric-vs-metric trend. Each point is a receptor pair, categorized by its residual
+from the trend (metric 1 or metric 2 higher than expected given the other) or by
+being high on both axes independently; the top pairs of each category are labeled.
+
+Panels:
+- `kl_selec_treg` (a): Selectivity vs KL divergence, Treg.
+- `emd_selec_cd8tcm` (b): Selectivity vs EMD, CD8 TCM.
+- `emd_selec_pdc` (c): Selectivity vs EMD, pDC.
+A shared category legend (neither, metric 1 outlier, metric 2 outlier, shared
+target) sits below the panels.
+"""
 
 import matplotlib.patheffects as pe
 import numpy as np

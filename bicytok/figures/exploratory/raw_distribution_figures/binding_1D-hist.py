@@ -1,7 +1,14 @@
-"""1D receptor distribution with the binding model: one receptor's raw counts on
-target and off-target cells beside the bound receptor amounts the binding model
-predicts at selectivity-optimized affinities. The optimum is printed to the
-build log."""
+"""1D receptor distribution with binding model.
+
+Compares one receptor's raw expression distribution with the bound receptor
+distribution the binding model predicts at selectivity-optimized affinities, for
+target and off-target cells.
+
+Figures:
+- `raw_vs_bound`: left, raw receptor expression distribution (histogram + KDE);
+  right, bound receptor distribution (histogram + KDE) at optimized affinities.
+Prints: the optimal selectivity, affinities and Kx*, and the settings.
+"""
 
 import numpy as np
 from matplotlib import pyplot as plt

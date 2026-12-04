@@ -1,8 +1,11 @@
 """
 Receptor scan bar plots: the top-N receptor pairs per target cell type for one
 scan's metric (selectivity, or KL divergence / EMD for distance scans; the scan
-type is read from the scan's YAML), one panel per cell type on a shared y-axis,
-with each bar labeled by its receptor pair.
+type is read from the scan's YAML).
+
+Figures:
+- `top_pairs`: one subplot per cell type with shared y-axis; bars ranked by the
+  selected metric and labeled with receptor pair names.
 """
 
 import numpy as np

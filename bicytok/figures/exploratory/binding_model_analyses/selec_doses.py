@@ -1,9 +1,14 @@
-"""Dose responses of multivalent complexes.
+"""Dose response curves for multivalent ligands.
 
 Optimizes the affinities of complexes of the signal receptor and each set of
 target receptors (with their valencies) at each ligand dose.
-Outputs: dose vs. optimal selectivity, and dose vs. signal receptor bound on
-target cells, per complex.
+
+Figures:
+- `dose_vs_selectivity`: dose vs optimal selectivity, one line per ligand
+  combination, log x-axis.
+- `dose_vs_target_bound`: dose vs mean signal receptor bound on target cells, one
+  line per ligand combination, log x-axis.
+Prints: the signal receptor, target cells and sample size.
 """
 
 import numpy as np

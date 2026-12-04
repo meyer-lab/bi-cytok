@@ -1,10 +1,15 @@
-"""
+"""Bootstrap analysis of metrics across target cell proportions.
+
 Bootstrap variability of KL divergence, EMD and binding-model selectivity of
 a Treg target receptor pair as the proportion of target cells varies at a
 fixed total sample size; the metric box plots are figure 2's proportion
-panels. Here: box plots of the optimal affinities, and the mean computation
-time of the selectivity optimization and distance metrics per proportion
-(printed).
+panels.
+
+Figures:
+- `affinities`: bootstrap variation in optimal affinities across target cell
+  proportions, grouped by affinity type.
+Prints: average computation times for binding model optimization and distance
+metric calculations per proportion, and the settings.
 """
 
 import matplotlib.pyplot as plt

@@ -1,14 +1,18 @@
-"""Bootstrapped off-target proportions vs. literature blood densities.
+"""Bootstrap off-target proportions vs literature blood densities.
 
 Bootstraps the off-target cell type proportions of random CITE-seq samples over
 a range of sample sizes, to find the size at which they become consistent, and
 compares them with literature blood cell type densities (Sender et al.).
-Outputs: the literature densities (build log); each off-target cell type's
-proportion per sample size; the bootstrapped proportions aggregated into the
-literature cell types and normalized over the shared mononuclear types, with
-the literature proportions as dashed lines, plus a context region of raw
-fractions for cells only one source has (CITE-seq unmapped types; granulocytes,
-which PBMC-derived CITE-seq lacks).
+
+Figures:
+- `off_target_proportions`: bootstrap variation in each off-target cell type's
+  proportion across sample sizes.
+- `literature_comparison`: bootstrapped off-target proportions aggregated into the
+  literature cell types and normalized within the shared mononuclear types, with
+  the literature proportions as dashed lines; cells only one source has (CITE-seq
+  unmapped types; PBMC-excluded granulocytes) are raw source fractions in a
+  separated context region.
+Prints: the literature cell type densities and their proportions.
 """
 
 import pandas as pd

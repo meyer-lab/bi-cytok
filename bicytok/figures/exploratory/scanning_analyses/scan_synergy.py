@@ -1,12 +1,15 @@
 """Receptor synergy in the default selectivity scan: a pair (A, B) is
 synergistic when metric(A, B) > max(metric(A, A), metric(B, B)), and a receptor
-is synergistic for a target cell type when it is in >= 1 synergistic pair.
+is synergistic for a target cell type when it is in >= 1 synergistic pair. The
+max-1D vs 2D scatter is Figure 3a (figure3.py) and the V-shape slopegraphs are
+figureS_synergy_vshape.py.
 
-Prints, per target cell type, the synergistic / non-synergistic receptor
-counts, then the top pairs by synergy gain. Figure: the fraction of receptors
-that are synergistic at each gain cutoff (>= 1 pair with gain >= cutoff), mean
-+/- 1 SD over target cell types. The max-1D vs 2D scatter is Figure 3a
-(figure3.py) and the V-shape slopegraphs are figureS_synergy_vshape.py."""
+Figures:
+- `synergy_frequency`: for a sweep of gain cutoffs, the fraction of receptors
+  classified synergistic at that cutoff; mean +/- 1 SD across target cell types.
+
+Prints: per-cell-type synergistic / non-synergistic receptor counts and top
+pairs by gain."""
 
 import matplotlib.pyplot as plt
 import numpy as np

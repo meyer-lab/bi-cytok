@@ -3,9 +3,15 @@
 Scatter plots of each filtered receptor's 1D KL divergence or EMD between
 target and off-target cells against the optimal selectivity of a complex
 binding the signal receptor and that receptor, at bivalent and tetravalent
-valencies. Asks whether single-receptor expression differences predict
-complex selectivity. The top receptors by the distance metric and by
-selectivity are colored by whether one or both metrics pick them.
+valencies (marker shape). Evaluates whether single-receptor expression
+differences predict bivalent and tetravalent complex selectivity.
+
+Figures:
+- `KL_vs_selectivity`: 1D KL divergence vs selectivity, with the top receptors by
+  KL divergence and by selectivity colored by whether one or both metrics pick them
+  and all other receptors in gray.
+- `EMD_vs_selectivity`: 1D EMD vs selectivity with identical formatting.
+Prints: the sampling settings and receptors analyzed.
 """
 
 import numpy as np

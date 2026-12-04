@@ -2,7 +2,8 @@
 
 Optimizes the affinities of one complex of the given receptors (the first is the
 signal receptor) and valencies for the target cell type against all others.
-Outputs: the optimization time and optimal selectivity, in the build log.
+
+Figures: none; prints the processing time and the calculated selectivity.
 """
 
 import time

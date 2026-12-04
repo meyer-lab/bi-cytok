@@ -1,5 +1,11 @@
 """Supplemental figure: high valency (fixed tetravalent) log2 selectivity gain from
-receptor pairing, log2(2D/1D), per target cell type."""
+receptor pairing, log2(2D/1D), per target cell type.
+
+Panels:
+- `gain_highval` (a): log2(2D/1D) gain bars per target cell type, sorted by value;
+  positive (blue) means the best pair beats the best single receptor, and the raw
+  2D/1D ratio is annotated on each bar.
+"""
 
 from . import common, top_hits
 

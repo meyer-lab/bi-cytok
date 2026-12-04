@@ -1,9 +1,15 @@
 """
-Marker overlap with dual-receptor target scans: for each target cell type,
-the fraction of the surface markers Hao et al. used to define it (those present
-in the scanned receptor set) that appear among the top-N receptors of each scan
-metric, a receptor ranked by the best pair it participates in. One heatmap
-panel per metric (cell types x top-N), annotated with overlap / markers in scan.
+Defining marker overlap with dual-receptor target scans: for each target cell
+type, compares the top-N receptors predicted by each scan metric against the
+surface markers used to define that cell type in Hao et al. Recall is the
+fraction of a cell type's defining markers (those present in the scanned receptor
+set) that appear in the top-N predictions, a receptor ranked by the best pair it
+participates in.
+
+Figures:
+- `recall_heatmap`: four panels (Selectivity (WNN) | Selectivity (RNA) | KL
+  Divergence | EMD) showing the fraction of each cell type's defining markers
+  recovered in the top-N predicted receptors, annotated with raw overlap counts.
 """
 
 import numpy as np

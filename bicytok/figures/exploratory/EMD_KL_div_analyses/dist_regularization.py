@@ -1,9 +1,15 @@
 """Regularization effects on EMD for high-selectivity receptors.
 
 EMD (target vs. off-target cells) of selected receptors, receptor pairs and
-receptor triplets as the optimal transport regularization strength varies,
-each with its unregularized value as a dashed line. KL divergence does not
-depend on regularization and is not shown.
+receptor triplets as the optimal transport regularization strength varies. KL
+divergence does not depend on regularization and is not shown.
+
+Figures:
+- `EMD_vs_regularization_1D`: 1D EMD trends versus regularization strength, one
+  line per receptor, its unregularized value as a dashed line.
+- `EMD_vs_regularization_2D`: 2D EMD trends for receptor pairs, same formatting.
+- `EMD_vs_regularization_3D`: 3D EMD trends for receptor triplets, same formatting.
+Prints: the sampling settings, regularization range and combinations per dimension.
 """
 
 import numpy as np

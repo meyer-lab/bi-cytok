@@ -2,9 +2,13 @@
 
 Optimizes the affinities of a complex of the signal receptor and each pair of
 target receptors (2 signal + 1 + 1 ligands; 2 + 2 for a receptor paired with
-itself) and shows the optimal selectivities as a symmetric heatmap, keeping the
-receptors whose mean selectivity is at least the 25th percentile.
-Outputs: the heatmap; the off-target sample's composition, in the build log.
+itself).
+
+Figures:
+- `selectivity_heatmap`: symmetric heatmap of binding model selectivity for
+  receptor pairs, keeping receptors whose mean selectivity is at least the 25th
+  percentile.
+Prints: the composition of the sample and the complex settings.
 """
 
 import numpy as np

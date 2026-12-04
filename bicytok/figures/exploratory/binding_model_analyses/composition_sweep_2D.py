@@ -3,9 +3,12 @@
 For each total valency, optimizes the selectivity of every split of the binding
 subunits between two target receptors, with a fixed number of signal subunits
 (a simulated signal receptor).
-Outputs: selectivity vs. the share of binding subunits on the first target, one
-line per total valency; each composition's optima and the total time, in the
-build log.
+
+Figures:
+- `selectivity_vs_composition`: selectivity vs. the share of binding subunits on
+  the first target, one line per total valency.
+Prints: each composition's optimal affinities, Kx* and selectivity, and the total
+processing time.
 """
 
 import time

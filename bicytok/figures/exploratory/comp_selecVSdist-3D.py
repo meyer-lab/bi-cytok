@@ -3,8 +3,14 @@
 Scatter plots of each receptor pair's 2D KL divergence or EMD between target
 and off-target cells against the optimal selectivity of a tetravalent complex
 (two signal receptor ligands, one ligand per target receptor; a pair of one
-receptor binds it with two ligands). Asks whether pairwise receptor
+receptor binds it with two ligands). Evaluates whether pairwise receptor
 distribution differences predict multivalent complex selectivity.
+
+Figures:
+- `KL_vs_selectivity`: 2D KL divergence vs selectivity for receptor pairs, points
+  color-coded by receptor pair with a legend identifying each pair.
+- `EMD_vs_selectivity`: 2D EMD vs selectivity with identical formatting.
+Prints: the sampling settings and the table of each pair's metrics and selectivity.
 """
 
 from itertools import product

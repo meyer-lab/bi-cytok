@@ -4,9 +4,13 @@ For each total valency, optimizes the selectivity of every split of the binding
 subunits among three target receptors, with a fixed number of signal subunits
 (a simulated signal receptor). Off-target cells are sampled in set proportions
 and receptor abundances optionally scaled to a common mean.
-Outputs: one ternary heatmap per total valency (vertex = all binding subunits on
-that receptor, color = selectivity, star = optimal composition); each
-composition's optima and the total time, in the build log.
+
+Figures:
+- `ternary_selectivity`: one ternary heatmap per total valency (each vertex = 100%
+  allocation to that binding receptor, color = selectivity on a shared scale, star
+  = optimal composition, labeled with its subunit counts).
+Prints: the sampled cell type composition, each composition's optimal affinities,
+Kx* and selectivity, and the total processing time.
 """
 
 import time

@@ -1,9 +1,11 @@
 """
-Receptor scan heatmaps: for each target cell type, one scan's metric
-(selectivity, or KL divergence / EMD for distance scans; the scan type is read
-from the scan's YAML) over the receptors in that cell type's top-N receptor
-pairs, with the unscanned upper triangle grayed for symmetric scans. One figure
-per cell type.
+Receptor scan heatmaps of the top receptor pairs per cell type for one scan's
+metric (selectivity, or KL divergence / EMD for distance scans; the scan type is
+read from the scan's YAML), over the receptors in that cell type's top-N pairs.
+
+Figures:
+- `<cell type>` (one per cell type, spaces as underscores): heatmap colored by the
+  selected metric value, upper triangle masked gray for symmetric scans.
 """
 
 import numpy as np

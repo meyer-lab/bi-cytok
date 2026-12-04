@@ -7,7 +7,13 @@ mean abundance in target than off-target cells (defining markers are always
 kept). Each receptor is scored by binding model selectivity (prototype signal
 receptor + 1 target receptor), 1D KL divergence and 1D EMD. Recall is the
 fraction of a cell type's defining markers (present after filtering) found in
-the top-N receptors by each metric; cells are annotated with raw overlap counts.
+the top-N receptors by each metric.
+
+Figures:
+- `recall_heatmap`: three-panel heatmap (Selectivity | KL Divergence | EMD) of the
+  fraction of each cell type's defining markers recovered in the top-N predicted
+  receptors, annotated with raw overlap counts.
+Prints: the cell types analyzed.
 """
 
 import warnings

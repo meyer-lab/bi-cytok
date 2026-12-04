@@ -4,14 +4,21 @@ The 10X scRNA-seq counts are normalized, reduced to highly variable genes and
 Leiden-clustered globally. Broad lineages (B, CD4 T, NK and dendritic cells)
 are subset, re-clustered and annotated at finer resolution, giving two-level
 transcript-only annotations (CellType1 per global cluster, CellType2 per
-sub-cluster).
-
-Figures: QC (top-expressed gene distributions, per-cell metrics), per lineage
-the sub-cluster and pre-annotated (CITE-seq) cell type UMAPs and a canonical
-marker dot plot, and the transcript-based vs. CITE-seq annotations on the
-global UMAP. With WRITE_EXPORTS, also writes the per-cluster marker genes for
+sub-cluster). With WRITE_EXPORTS, also writes the per-cluster marker genes for
 review to data/transcript-based_annotations/ and the annotations to the
 CellType1_RNA/CellType2_RNA columns of data/CITE_cell_type_annotations.parquet.
+
+Figures:
+- `qc_top_gene_expression`: expression distributions of the top-expressed genes.
+- `qc_cell_metrics`: per-cell QC metrics (genes and total counts per cell, violins).
+- `<lineage>_umap`: Leiden sub-clusters and pre-annotated (CITE-seq) cell types of
+  the lineage on its UMAP.
+- `<lineage>_markers`: canonical marker dot plot per sub-cluster of the lineage
+  (color = scaled mean expression, size = fraction expressing).
+- `global_annotations`: transcript-based (CellType1/2) vs. CITE-seq annotations on
+  the global UMAP.
+Prints: canonical markers missing from the HVG set and, with WRITE_EXPORTS, the
+export paths.
 """
 
 import numpy as np

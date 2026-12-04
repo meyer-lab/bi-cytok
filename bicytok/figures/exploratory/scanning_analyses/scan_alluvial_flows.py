@@ -1,20 +1,30 @@
 """
-Cross-scan receptor-pair category flow: each two-target pair is put in one of
+Cross-scan receptor-pair category flow: each two-target pair is labeled by one of
 four categories (two binary conditions crossed) under one selectivity scan,
-matched by cell type and receptors to the same pair under another, and an
+matched by cell type and receptors to the same pair under another scan, and an
 alluvial diagram shows how the categories redistribute. Source blocks (top) and
 destination blocks (bottom) are sized by pair count and joined by ribbons
 colored by source category, so each destination block shows where its pairs
-came from. Legends are separate figures.
+came from.
 
-- `copinning`: Kx* pinned at its upper bound x a target affinity at the
-  affinity ceiling, loose (1e-5) -> tight (1e-9) Kx* bound.
-- `selgain-flow`: selectivity >= SELEC_HIGH_CUTOFF x synergistic gain
-  (log2 gain > GAIN_HIGH_CUTOFF), monovalent -> bivalent; `selgain-pos-flow`
-  keeps only pairs gain+ in either scan (gain cutoff 0.01), so the small gain+
-  population isn't diluted by the gain- bulk.
-- `pin-gain-flow`: Kx* pinned x synergistic gain, monovalent -> bivalent;
-  `pin-gain-pinned-flow` keeps only pairs pinned in either scan.
+Figures:
+- `copinning`: pairs between four constraint categories (Kx* pinned at its upper
+  bound x a target arm at the affinity ceiling), loose (1e-5) -> tight (1e-9) Kx*
+  bound, showing where each tight-bound category is pulled from.
+- `selgain-flow`: monovalent -> bivalent flow between four selectivity
+  (>= SELEC_HIGH_CUTOFF) x gain (log2 gain > 0) quadrants, showing which quadrant
+  increased valency pulls each pair into.
+- `selgain-pos-flow`: as `selgain-flow`, restricted to pairs gain+ (log2 gain >
+  0.01) in either scan, so the small gain+ population isn't diluted by the gain-
+  bulk.
+- `pin-gain-flow`: monovalent -> bivalent flow between four Kx*-pinning x gain
+  quadrants, showing whether pinned, non-synergistic pairs move into the
+  non-pinned, synergistic quadrant at higher valency.
+- `pin-gain-pinned-flow`: as `pin-gain-flow`, restricted to pairs pinned in
+  either scan.
+- `copinning-legend`, `selgain-flow-legend`, `pin-gain-flow-legend`: standalone
+  category legends, detached so they can be positioned independently; the
+  `-pos-` / `-pinned-` variants share their parent flow's legend.
 """
 
 import numpy as np

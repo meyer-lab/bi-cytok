@@ -5,7 +5,10 @@ cells (location: log2 mean/median/90th percentile fold change; spread: log10 SD 
 IQR ratios, CV difference; shape: skewness and kurtosis differences, KS statistic)
 and their Spearman correlation with 1D KL divergence, EMD and binding model
 selectivity, one point per receptor. The scatter grid is manuscript figure S1
-(figureS_distribution_features.py); this module prints the analysis summary.
+(figureS_distribution_features.py).
+
+Figures: none; prints the analysis summary (cell types, settings, filtered receptor
+counts per cell type and feature grouping).
 """
 
 from ..figureS_distribution_features import (

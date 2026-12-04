@@ -1,6 +1,15 @@
-"""Figure S2: 2D scale invariance. Selectivity, EMD and KL divergence as each
-target receptor of a pair is scaled independently (scale1 on the y-axis, scale2
-on the x-axis); dashed white lines mark the unscaled reference."""
+"""Figure S2: 2D scale invariance. Extends the 1D scaling analysis to examine how
+independently scaling two target receptor distributions affects three metrics:
+selectivity (binding model), EMD and KL divergence. A 2D grid of scale factors is
+swept, applying scale1 to receptor 1 and scale2 to receptor 2 of each pair (Treg
+target, CD122 signal).
+
+Panels (a-i; rows: selectivity, EMD, KL divergence; columns: CD25 + CD4-1,
+CD25 + CD27, CD4-1 + CD27):
+- `<metric>_<receptor 1>_<receptor 2>`: 2D heatmap with scale1 on the y-axis and
+  scale2 on the x-axis; color encodes the metric value (EMD on a log color scale) and
+  dashed white lines mark the unscaled reference (scale = 1).
+"""
 
 from dataclasses import dataclass
 

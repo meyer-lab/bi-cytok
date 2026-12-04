@@ -2,7 +2,13 @@
 
 Bar charts of the 10 receptors with the highest 1D KL divergence and EMD
 between target cells and all other cells, over the receptors passing
-`filter_receptor_abundances`.
+`filter_receptor_abundances`; identifies the most discriminative individual
+receptors.
+
+Figures:
+- `top_KL`: KL divergence values of the top 10 epitopes.
+- `top_EMD`: EMD values of the top 10 epitopes.
+Prints: the target cell, sample size and receptors analyzed.
 """
 
 import numpy as np

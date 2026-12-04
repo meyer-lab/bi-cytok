@@ -3,8 +3,11 @@
 Optimizes the affinities of a complex of the signal receptor and each
 combination of two target receptors (2 signal + 1 + 1 ligands; 2 + 2 for a
 receptor paired with itself) and ranks the combinations by optimal selectivity.
-Outputs: the top combinations as a bar plot; every combination's selectivity and
-optimization time, in the build log.
+
+Figures:
+- `top_combinations`: bar plot of the selectivity values of the top (up to 9)
+  receptor combinations.
+Prints: every combination's selectivity and optimization time, ranked.
 """
 
 import time

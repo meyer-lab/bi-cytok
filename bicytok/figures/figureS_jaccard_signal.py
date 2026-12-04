@@ -1,5 +1,11 @@
 """Supplemental figure: agreement (Jaccard index) of top receptor pairs between
-selectivity scans with different signal receptors (generic, CD122, CD28)."""
+selectivity scans with different signal receptors (generic, CD122, CD28).
+
+Panels:
+- `jaccard_signal` (a): Agreement (Jaccard index) between top-ranked receptor pairs
+  of selectivity scans under different signal-receptor definitions, one box per
+  comparison and top-N threshold, each point a target cell type.
+"""
 
 from . import common, jaccard, style
 

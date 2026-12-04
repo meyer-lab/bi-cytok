@@ -1,12 +1,24 @@
 """Agreement (Jaccard index) of top-ranked receptor pairs between scan metrics,
 per target cell type and absolute top-N threshold (see jaccard.py). The valency
 scenario is Figure 4a and the signal-receptor scenario a supplement
-(figureS_jaccard_signal.py); here, agreement between selectivity, EMD and KL
-divergence, between randomization seeds, between raw and expression-normalized counts, and
-between a scan and post-hoc
-mean-expression filterings of it (each metric ranking its own pool, so
-filtered-out top hits count as lost), plus per-cell-type line plots and mean
-Jaccard tables for each scenario."""
+(figureS_jaccard_signal.py); here, the remaining scenarios and per-scenario
+diagnostics.
+
+Figures:
+- `jaccard_metric_agreement`: agreement between the top-ranked receptor pairs of
+  binding-model selectivity, EMD, and KL divergence, across target cell types and
+  top-N thresholds (box per comparison and top N; dot size scales with valid pairs).
+- `jaccard_randomization`: Jaccard index of randomizations (two selectivity scan
+  seeds) across target cell types and top-N thresholds.
+- `jaccard_normalization`: agreement between selectivity scans on raw and
+  expression-normalized counts.
+- `jaccard_filt`: overlap between a scan and post-hoc mean-expression filterings
+  of it (each metric ranking its own pool, so filtered-out top hits count as lost).
+- `lines_<scenario>` (valency, signal, metric_agreement, randomization,
+  normalization): per-cell-type Jaccard traces and their mean vs top N, one panel
+  per comparison (diagnostic).
+
+Prints: mean Jaccard per comparison and top N for each `lines_` scenario."""
 
 import matplotlib.pyplot as plt
 import numpy as np

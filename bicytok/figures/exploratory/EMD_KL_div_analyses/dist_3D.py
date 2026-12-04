@@ -3,6 +3,11 @@
 Horizontal bar plots of the receptor triplets (including repeated receptors)
 with the highest 3D KL divergence and EMD between target and off-target
 cells, highest at top.
+
+Figures:
+- `top_KL`: top 5 KL divergence values for receptor triplets ("Rec1-Rec2-Rec3").
+- `top_EMD`: top 5 EMD values for receptor triplets.
+Prints: the target cell, sample size and receptors analyzed.
 """
 
 import numpy as np

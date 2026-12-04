@@ -1,6 +1,19 @@
-"""Figure S1: Spearman correlation between receptor distribution features and
-selectivity metrics (KL divergence, EMD, binding model selectivity). Each point is
-one receptor; rows are features grouped as location (a), spread (b) and shape (c)."""
+"""Figure S1: Computes distribution features characterizing how receptor abundances
+differ between target (Treg) and off-target cell populations, then examines Spearman
+correlations between those features and three selectivity metrics: KL divergence,
+EMD and binding model selectivity. Each point in the scatter plots represents one
+receptor; a regression line and Spearman rho (colored when p < 0.05) are shown per
+panel.
+
+Panels: a 9 row (features) x 3 column (KL divergence, EMD, selectivity) scatter
+grid; only the first panel of each feature group is lettered.
+- `location` (a): Log2 mean, median and 90th percentile fold change (target /
+  off-target) rows.
+- `spread` (b): Log10 SD ratio, log10 IQR ratio and CV difference rows.
+- `shape` (c): Skewness difference, kurtosis difference and KS statistic rows.
+With several target cell types, points are colored by cell type and a cell type
+legend is added below.
+"""
 
 import numpy as np
 import pandas as pd

@@ -2,8 +2,11 @@
 
 Optimizes the affinity of a monovalent complex for each CITE-seq receptor alone
 and ranks the receptors by their optimal selectivity for the target cell type.
-Outputs: the top receptors as a horizontal bar plot; each receptor's optimal
-selectivity, affinity and Kx* in the build log.
+
+Figures:
+- `selectivity`: horizontal bar plot of the top 10 receptors by optimal
+  selectivity, highest at top.
+Prints: each receptor's optimal selectivity, affinities and Kx*.
 """
 
 import pandas as pd

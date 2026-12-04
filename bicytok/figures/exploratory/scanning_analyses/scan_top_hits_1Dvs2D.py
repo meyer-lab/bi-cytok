@@ -1,14 +1,20 @@
 """Maximum single-receptor (1D) vs receptor-pair (2D) metric per target cell
 type. The low (fixed bivalent) and high (fixed tetravalent) valency scatters are
 Figures 3b and 4b, and their log2(2D/1D) gain bars the top_hits_gain
-supplements; here, the mixed-valency scatter and the 1D -> 2D slope charts.
+supplements.
 
-Weak-singlet prevalence: for selectivity, KL divergence and EMD, rank each cell
-type's valid receptors by their 1D value into percentiles (1 = best singlet),
-take its top TOP_K_PAIRS pairs by 2D value and record each pair's weaker
-member's percentile, pooled over cell types. Percentiles near 1 mean top pairs
-are the top singlets recombined; a spread toward 0 means pairing recruits
-receptors that are mediocre alone."""
+Figures:
+- `top_hits_1d_2d_mixval`: scatter, max 1D vs max 2D selectivity per cell type,
+  mixed-valency scan.
+- `slope_lowval` / `slope_highval` (diagnostic): connected strip plot per cell
+  type, max 1D -> max 2D selectivity, low / high valency scan.
+- `weak_singlet_prevalence`: for selectivity, KL divergence and EMD, each point is
+  the weaker member's 1D percentile (1 = best singlet) for one of a cell type's
+  top TOP_K_PAIRS pairs, pooled across cell types; percentiles near 1 mean top
+  pairs are the top singlets recombined, a spread toward 0 means pairing
+  recruits receptors that are mediocre alone.
+
+Prints: per metric, the share of weak (below-median) singlets among top pairs."""
 
 import matplotlib.pyplot as plt
 import numpy as np

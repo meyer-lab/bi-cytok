@@ -1,8 +1,13 @@
 """KL divergence and EMD for various Gaussian distributions.
 
-3x3 grid comparing a reference Gaussian with target Gaussians of varied mean
-and standard deviation, showing both densities, their overlap, and the KL
-divergence and EMD of samples from each.
+Demonstrates how the two metrics respond to changes in distribution mean and
+variance, as context for interpreting empirical results.
+
+Figures:
+- `gaussian_examples`: 3x3 grid comparing a reference Gaussian with target
+  Gaussians of varied mean and standard deviation, showing both densities, their
+  overlapping area, the KL divergence and EMD of samples from each (annotated) and
+  (μ, σ) in each title; legend in the first panel only.
 """
 
 import numpy as np

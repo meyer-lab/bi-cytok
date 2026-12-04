@@ -1,7 +1,15 @@
-"""Off-target population breakdown: receptor distributions with each off-target
-cell population colored separately, showing which cell types drive the overlap
-with the target population. A 1D histogram of one receptor, and a 2D scatter
-with KDE contours and marginal histograms for a receptor pair."""
+"""Off-target population breakdown in receptor distributions.
+
+Receptor distributions with each off-target cell population color-coded
+separately, showing which cell types drive the overlap with the target
+population.
+
+Figures:
+- `off_targ_1d_hist`: 1D receptor distribution (histogram + KDE) colored by
+  off-target population.
+- `raw-celltype-hist`: 2D distribution (scatter with KDE contours) of a receptor
+  pair with marginal projections, colored by off-target population.
+"""
 
 import numpy as np
 import seaborn as sns

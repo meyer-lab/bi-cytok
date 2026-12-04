@@ -1,11 +1,23 @@
 """
 Scan metrics (binding-model selectivity, EMD, KL divergence) compared pairwise:
-every receptor pair once per cell type, colored by cell type, with each cell
-type's top pair per axis starred. The all-cell-type EMD/KL/selectivity
-comparisons are figure 2's scan panels; here their Spearman correlations (per
-cell type and overall) are printed, and the same comparisons are drawn for
-single cell types, along with monovalent against bivalent and mixed-valency
-target selectivity (no stars), and the shared cell-type legend.
+every receptor pair appears once per cell type as a point colored by cell type,
+with the top-scoring pair per axis starred. The all-cell-type EMD/KL/selectivity
+comparisons are figure 2's scan panels; here only their Spearman correlations
+are printed.
+
+Figures:
+- `kl_selec_treg`: KL divergence vs binding-model selectivity, Treg only.
+- `emd_selec_cd8tcm`: EMD vs binding-model selectivity, CD8 TCM only.
+- `emd_selec_pdc`: EMD vs binding-model selectivity, pDC only.
+- `selec_selec_highval`: monovalent vs bivalent target selectivity, all cell
+  types (no stars), with ASDC, B naive, dnT and HSPC drawn on top.
+- `selec_selec_mixval`: monovalent vs mixed-valency target selectivity, all cell
+  types (no stars).
+- `celltype_legend`: the cell-type-to-color legend, detached so it can be
+  positioned independently rather than repeated in each panel.
+
+Prints: Spearman correlation (per cell type and overall) for EMD vs KL,
+selectivity vs EMD and selectivity vs KL, all cell types.
 """
 
 import matplotlib.pyplot as plt

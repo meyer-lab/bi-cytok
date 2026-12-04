@@ -1,14 +1,20 @@
 """Receptor scan outlier analysis: diagnostics.
 
 The labeled outlier scatters of binding model selectivity against KL divergence or
-EMD (one per comparison) are manuscript figure S3 (figureS_scan_outliers.py).
-This module prints each comparison's labeled pairs and, for the first comparison,
-compares simple 1D receptor distribution features (target vs. off-target) across
-the scatter categories (violins, Kruskal-Wallis p), and shows representative
-pairs' joint 2D distributions with marginals per category: neither (closest to the
-median of both metrics), metric 1 / metric 2 outliers (top by that metric) and
-both (top by normalized distance from the origin).
-"""
+EMD (one per comparison) are manuscript figure S3 (figureS_scan_outliers.py). The
+receptor-feature and representative-distribution analyses here drill into the
+first comparison only.
+
+Figures:
+- `receptor_features`: violin plots of simple 1D receptor distribution features
+  (target vs off-target, combined per pair), one panel per feature, across the
+  scatter categories, titled with the Kruskal-Wallis p.
+- `representative_pairs`: joint 2D target / off-target distributions with
+  marginals of representative pairs, one row per category: neither (closest to
+  the median of both metrics), metric 1 / metric 2 outliers (top by that metric)
+  and both (top by normalized distance from the origin).
+
+Prints: each comparison's labeled pairs."""
 
 import numpy as np
 import pandas as pd

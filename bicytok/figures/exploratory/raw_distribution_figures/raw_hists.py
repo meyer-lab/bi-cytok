@@ -1,9 +1,16 @@
-"""Histograms of the top and bottom receptors by each metric: for a sample of
-target and off-target cells (receptors filtered by
-`filter_receptor_abundances`), the 1D KL divergence, EMD and binding model
-selectivity of every receptor, and a grid of target vs off-target count
-distributions of the NUM_HISTS highest and lowest receptors by each metric
-(rows: top/bottom KL, EMD, selectivity)."""
+"""Distribution histograms of top and bottom epitopes by various metrics.
+
+For a sample of target and off-target cells (receptors filtered by
+`filter_receptor_abundances`), computes the 1D KL divergence, EMD and binding
+model selectivity of every receptor and compares the count distributions of the
+best and worst receptors by each.
+
+Figures:
+- `top_bottom_hists`: grid (6 rows x NUM_HISTS columns) of normalized target vs
+  off-target expression densities; rows are top/bottom KL divergence, EMD and
+  selectivity receptors, each subplot titled with its metric values and tagged
+  with its category.
+"""
 
 import numpy as np
 import pandas as pd

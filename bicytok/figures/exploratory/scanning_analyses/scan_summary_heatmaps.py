@@ -1,16 +1,22 @@
 """
 Receptor scan summary heatmap: each cell type placed at its optimal receptor
 pair for one scan's metric (selectivity, or KL divergence / EMD for distance
-scans), colored by that optimum, showing which pairs are most discriminating
-and where cell types share an optimum. The top pair per cell type is printed.
+scans), showing which pairs are most discriminating and where cell types share an
+optimum. For a selectivity scan, also checks whether optimal singlets (rec1 ==
+rec2, one receptor carrying the doubled valency) are simply their cell type's
+most differentially expressed receptor, by 1D EMD (the diagonal of a distance
+scan). That scan was post-hoc filtered by off-target:target expression ratio, so
+many receptors have no EMD per cell type.
 
-For a selectivity scan, also checks whether optimal singlets (rec1 == rec2, one
-receptor carrying the doubled valency) are simply their cell type's most
-differentially expressed receptor, by 1D EMD (the diagonal of a distance scan).
-That scan was post-hoc filtered by off-target:target expression ratio, so many
-receptors have no EMD per cell type. Prints the per-cell-type comparison and
-plots the cumulative fraction of singlets whose EMD rank is within the top K
-(`singlet_emd_hitrate`).
+Figures:
+- `summary_heatmap`: each cell type placed at its optimal receptor pair position,
+  colored by the selected metric value.
+- `singlet-emd-hitrate`: cumulative fraction of selectivity singlets whose EMD
+  rank falls within the top-K most differentially expressed receptors, as K
+  varies.
+
+Prints: the top pair per cell type and the per-cell-type singlet vs EMD
+comparison.
 """
 
 import numpy as np

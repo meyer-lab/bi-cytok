@@ -1,4 +1,34 @@
-"""Figure 2: A mechanistic model is necessary to evaluate the binding selectivity space."""
+"""Figure 2: A mechanistic model is necessary to evaluate the binding selectivity space.
+
+Bootstrap analysis of the variability in KL divergence, EMD and binding model
+selectivity of a Treg target receptor pair (CD27, CD4-1; CD122 signal) across sample
+sizes and across target cell proportions at a constant total sample size; the effect
+of scaling factors (conversion factors) applied to raw receptor counts on each metric;
+and a comparison of the three metrics across all receptor pairs of the scans.
+
+Panels:
+- `bootstrap_kl` (a): Bootstrap variation in KL divergence across sample sizes.
+- `bootstrap_emd` (b): Bootstrap variation in EMD across sample sizes.
+- `bootstrap_selec` (c): Bootstrap variation in selectivity across sample sizes.
+- `proportion_kl` (d): Bootstrap variation in KL divergence across target cell
+  proportions.
+- `proportion_emd` (e): Bootstrap variation in EMD across target cell proportions.
+- `proportion_selec` (f): Bootstrap variation in selectivity across target cell
+  proportions.
+- `scale_selec` (g): Binding-model selectivity versus conversion factor (log scale),
+  one line per target receptor; a black dashed line marks no scaling.
+- `scale_emd` (h): EMD versus conversion factor (log scale).
+- `scale_kl` (i): KL divergence versus conversion factor.
+- `scan_emd_kl` (j): KL divergence versus EMD across target cell types; each point
+  is a receptor pair for a given cell type, and the top pair per axis is starred.
+- `scan_selec_kl` (k): KL divergence versus binding-model selectivity across target
+  cell types; each point is a receptor pair for a given cell type, and the top pair
+  per axis is starred.
+- `scan_selec_emd` (l): EMD versus binding-model selectivity across target cell
+  types; each point is a receptor pair for a given cell type, and the top pair per
+  axis is starred.
+A shared cell type legend sits below the scan panels.
+"""
 
 import time
 

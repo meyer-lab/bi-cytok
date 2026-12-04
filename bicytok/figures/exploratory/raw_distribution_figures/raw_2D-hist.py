@@ -1,8 +1,15 @@
-"""2D receptor distribution: scatter with KDE contours of two receptors' counts
-on target and off-target cells, optionally with marginal histograms showing the
-projection onto each axis. The 1D KL divergence and EMD of each receptor and
-the 2D ones of the pair (computed on a balanced sample) are printed to the
-build log."""
+"""2D receptor distribution, optionally with marginal 1D projections.
+
+Scatter with KDE contours of two receptors' counts on target and off-target
+cells; with `SHOW_MARGINALS`, marginal histograms show what happens when all
+points are projected onto either axis.
+
+Figures:
+- `raw-2d-hist`: 2D joint distribution (scatter + KDE contours) of target and
+  off-target cells, with top/right 1D projections when `SHOW_MARGINALS`.
+Prints: the 1D KL divergence and EMD of each receptor and the 2D ones of the pair
+(computed on a balanced sample).
+"""
 
 import numpy as np
 import seaborn as sns

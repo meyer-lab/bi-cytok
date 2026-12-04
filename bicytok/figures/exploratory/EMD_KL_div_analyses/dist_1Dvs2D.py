@@ -2,7 +2,14 @@
 
 Scatter plots of each receptor's 1D KL divergence and EMD against its 2D
 (diagonal, receptor paired with itself) value scaled by `SCALING_FACTOR`,
-with a y = x line and R² of the 1D values about it.
+validating dimensional consistency with a y = x line and R² of the 1D values
+about it.
+
+Figures:
+- `KL_1Dvs2D`: 1D vs 2D KL divergence after scaling correction (scaled 2D diagonal
+  on x, 1D on y), with the y = x reference line (dashed) and R² in the title.
+- `EMD_1Dvs2D`: 1D vs 2D EMD with identical formatting.
+Prints: the target cell, sample size and receptors analyzed.
 """
 
 import numpy as np

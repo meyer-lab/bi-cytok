@@ -10,6 +10,16 @@ and, for a range symmetric about 1, anti-diagonal, sampled more finely). Then, s
 expression matching is scale invariant by construction, it matches the signal and
 both targets to a common reference level (`EXPR_MATCH`: "mean" or "non-zero mean")
 and sweeps that level, putting the pairs on a common footing.
+
+Figures:
+- `scale_correction`: selectivity along the global (left) and relative (right)
+  scaling directions, one row per receptor pair, comparing the raw model (affinities
+  and Kx_star only) with global geometric-mean Kx_star scaling; the dashed line
+  marks the unscaled reference (s = 1) and y-limits are shared within each row.
+- `expression_matching`: selectivity under expression matching vs the common
+  reference level the signal and both targets are matched to, one line per
+  receptor pair.
+Prints: the scaling grid, receptor pairs and model settings.
 """
 
 import numpy as np

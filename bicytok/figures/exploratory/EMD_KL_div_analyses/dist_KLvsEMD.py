@@ -2,9 +2,14 @@
 
 Scatter of each filtered receptor's 1D KL divergence against its EMD (target
 vs. off-target cells) with a linear fit; receptors whose residual exceeds
-`RESIDUAL_SDS` standard deviations are outliers (High KL, Low EMD or Low KL,
-High EMD), the top `N_LABELED` of each labeled. Prints the Pearson
-correlation, R² and slope of the fit.
+`RESIDUAL_SDS` standard deviations are outliers where the two metrics disagree.
+
+Figures:
+- `KL_vs_EMD`: KL divergence vs EMD, points colored by outlier category (Normal,
+  High KL/Low EMD, Low KL/High EMD), the linear fit with its R², and the top
+  `N_LABELED` outliers of each category labeled by name.
+Prints: the receptors analyzed, Pearson correlation, R², slope and number of
+epitopes.
 """
 
 import numpy as np

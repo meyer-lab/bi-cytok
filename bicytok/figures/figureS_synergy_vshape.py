@@ -3,7 +3,17 @@ Each synergistic pair is two lines converging from its two monospecific (1D)
 metrics to its pair (2D) metric, colored and made opaque by synergy gain; blue
 marks non-synergistic reference pairs (one arm slopes down: the stronger
 receptor cannot be beaten). One panel per representative target cell type,
-then the top pairs across all cell types, each at its best cell type."""
+then the top pairs across all cell types, each at its best cell type.
+
+Panels:
+- `treg` (a), `cd4_tem` (b), `cd8_tem` (c), `b_memory` (d), `b_naive` (e): V-shapes
+  of every synergistic pair in that target cell type, the 1D dots of every valid
+  receptor as context, the top pairs by gain labeled and the best non-synergistic
+  reference pairs in blue, with a synergy gain colorbar.
+- `global_top` (f): The top pairs by synergy gain across all cell types, each at its
+  highest-gain cell type (in brackets), with blue reference pairs of receptors never
+  synergistic in any cell type.
+"""
 
 import matplotlib.patheffects as pe
 import numpy as np

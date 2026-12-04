@@ -4,6 +4,11 @@ Symmetric heatmaps of the 2D EMD and KL divergence of every pair of filtered
 receptors (1D values on the diagonal) between balanced samples of target and
 off-target cells, keeping receptors whose row/column mean is at or above the
 `CUTOFF_PERCENTILE`th percentile of all row and column means.
+
+Figures:
+- `EMD_heatmap`: EMD heatmap for receptor pairs.
+- `KL_heatmap`: KL divergence heatmap for receptor pairs.
+Prints: the target cell, sample size and receptors analyzed.
 """
 
 import numpy as np

@@ -1,6 +1,14 @@
-"""1D receptor distribution: histogram with KDE overlay of one receptor's counts
-on target and off-target cells, with the 1D KL divergence and EMD between them
-(computed on a balanced sample) printed to the build log."""
+"""1D receptor distribution analysis.
+
+Histogram with KDE overlay of one receptor's counts on target and off-target
+cells, with 1D distance metrics quantifying their difference.
+
+Figures:
+- `raw-1d-hist`: 1D distribution of the receptor with histogram and KDE overlay,
+  target and off-target cells color-coded.
+Prints: the dataset's cell types and receptors, and the 1D KL divergence and EMD
+(computed on a balanced sample).
+"""
 
 import numpy as np
 from matplotlib import pyplot as plt

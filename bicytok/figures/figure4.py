@@ -1,5 +1,20 @@
 """Figure 4: High, asymmetric valency boosts multispecific selectivity beyond
-single-receptor targeting."""
+single-receptor targeting.
+
+Compares the top-ranked receptor pairs of selectivity scans run at different valencies
+(fixed bivalent, fixed tetravalent, mixed tetravalent), and the maximum selectivity
+achievable from a single target receptor (1D) and from a receptor pair (2D) at high
+valency.
+
+Panels:
+- `jaccard_valency` (a): Agreement (Jaccard index) between the top-ranked receptor
+  pairs of selectivity scans run at different valencies, across target cell types
+  (points) and top-N thresholds; low overlap indicates that the optimal
+  multi-receptor hits shift as valency changes.
+- `top_hits_highval` (b): High valency (fixed tetravalent): maximum achievable
+  selectivity from a single target receptor (1D) versus the best receptor pair (2D),
+  per target cell type (blue = pairing helps, 2D >= 1D; red = 2D < 1D).
+"""
 
 from . import common, jaccard, top_hits
 

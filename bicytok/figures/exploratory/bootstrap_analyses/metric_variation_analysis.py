@@ -1,9 +1,17 @@
-"""
+"""Bootstrap variability analysis of various metrics.
+
 Bootstrap variability of KL divergence, EMD and binding-model selectivity of
 a Treg target receptor pair across sample sizes (half target, half off-target
-cells); the metric box plots are figure 2's bootstrap panels. Here: box plots
-of the optimal affinities, and the mean computation time of the distance
-metrics and of the selectivity optimization per sample size (also printed).
+cells); the metric box plots are figure 2's bootstrap panels.
+
+Figures:
+- `affinities`: bootstrap variation in optimal affinities across sample sizes,
+  grouped by affinity type.
+- `disttime`: average distance metric computation time per target pair vs sample
+  size.
+- `selectime`: average binding model optimization time per target pair vs sample
+  size.
+Prints: average computation times per sample size.
 """
 
 import matplotlib.pyplot as plt

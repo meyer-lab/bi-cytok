@@ -1,10 +1,19 @@
-"""
-How a conversion factor applied to one receptor's raw counts affects the
-binding model optimized for Treg selectivity (signal receptor CD122, one
-target receptor at a time). Selectivity, EMD and KL divergence against the
-factor are figure 2's scaling panels. Here: mean bound target and signal
-receptors on target (solid) and off-target (dashed) cells, and the optimal
-target and signal affinities and Kx*. A dashed line marks factor = 1.
+"""Binding model scaling factor analysis.
+
+How a conversion factor applied to one receptor's raw counts affects the binding
+model optimized for Treg selectivity (signal receptor CD122, one target receptor
+at a time). Selectivity, EMD and KL divergence against the factor are figure 2's
+scaling panels. All figures share a black dashed vertical line at conversion
+factor = 1 (no scaling reference), one line per target receptor.
+
+Figures:
+- `scale_targ_binding`: target receptor binding vs conversion factor (on-target
+  solid, off-target dashed).
+- `scale_sig_binding`: signal receptor binding vs conversion factor (on-target
+  solid, off-target dashed); carries the legend shared with `scale_targ_binding`.
+- `scale_target_aff`: optimal target receptor affinity vs conversion factor.
+- `scale_signal_aff`: optimal signal receptor affinity vs conversion factor.
+- `scale_kx_star`: optimal Kx_star vs conversion factor.
 """
 
 import matplotlib.pyplot as plt

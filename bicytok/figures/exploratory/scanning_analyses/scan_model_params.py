@@ -1,23 +1,36 @@
 """
 Optimal binding-model parameters across selectivity scans: Kx*, the three
-monomer affinities, selectivity and the selectivity gain (synergy: selectivity
-/ the better constituent's monospecific selectivity), and how their
-distributions shift with the Kx* upper bound. Began as why a loose Kx* bound
-(1e-5) gives widespread synergy and a tight one (1e-9) little (see
-scan_synergy); category flows between scans are in scan_alluvial_flows.
+monomer affinities, selectivity and the selectivity gain (synergy: selectivity /
+the better constituent's monospecific selectivity), and how their distributions
+shift with the Kx* upper bound. Began as why a loose Kx* bound (1e-5) gives
+widespread synergy and a tight one (1e-9) little (see scan_synergy); category
+flows between scans are in scan_alluvial_flows.
 
-- Single panels (`SPECIFIC_ANALYSES`): one comparison shape (axes, reference
-  lines, limits) from `COMPARISON_SHAPES` for one scan, colored by log2 gain or
-  by cell type (legend: `celltype-legend`).
-- Histograms over `ACTIVE_SCANS`: optimal log10(Kx*) with each scan's bound
-  and the fraction pinned at it (`kxstar-dist`); affinities per receptor,
-  diagonal pairs excluded since their second target has valency 0 and is never
-  optimized (`affinity-dist`); selectivity (`selectivity-dist`); log2 gain
-  (`gain-dist`).
-- `scatter-grid` (diagnostic): `GRID_COMPARISON_KEYS` (rows) x `ACTIVE_SCANS`
-  (columns), all pairs in gray with pairs synergistic in each scan's `gain_ref`
-  scan colored by that scan's gain, so the tight-bound column shows where the
-  loose bound's synergistic pairs land when Kx* is capped.
+Figures:
+- `sel-vs-kx-loose`: selectivity vs optimal log10(Kx*), 1e-5 bound scan, colored
+  by cell type; shares its y-axis range with `sel-vs-targ1aff-loose`.
+- `sel-vs-targ1aff-loose`: selectivity vs target 1 affinity, 1e-5 bound scan,
+  colored by cell type.
+- `gain-vs-sel-loose` / `gain-vs-sel-loose-log`: log2 selectivity gain vs
+  selectivity, 1e-5 bound scan, linear and log y-axis.
+- `gain-vs-sel-bivalent` / `gain-vs-sel-mixedval`: log2 selectivity gain vs
+  selectivity (log y-axis), bivalent / mixed-valency scans, each colored by its
+  own gain.
+- `sel-vs-kx-gain-<loose|bivalent|mixedval>`: selectivity vs optimal log10(Kx*),
+  colored by log2 gain, for the 1e-5 bound, bivalent and mixed-valency scans.
+- `celltype-legend`: shared legend for the cell-type-colored panels above.
+- `kxstar-dist`: overlaid histograms of optimal log10(Kx*) over `ACTIVE_SCANS`,
+  with each scan's upper bound marked and the fraction of pairs pinned at it.
+- `affinity-dist`: overlaid histograms of optimal affinity, one subpanel per
+  receptor; diagonal pairs excluded, since their second target has valency 0 and
+  is never optimized.
+- `selectivity-dist`: overlaid log-count histograms of optimal selectivity.
+- `gain-dist`: overlaid log-count histogram of per-pair log2 selectivity gain
+  (log2 gain > 0 marks synergy).
+- `scatter-grid` (reference/diagnostic): `GRID_COMPARISON_KEYS` (rows) x
+  `ACTIVE_SCANS` (columns), all pairs in gray with pairs synergistic in each
+  scan's `gain_ref` scan colored by that gain, so the tight-bound column shows
+  where the loose bound's synergistic pairs are trapped when Kx* is capped.
 """
 
 import numpy as np
