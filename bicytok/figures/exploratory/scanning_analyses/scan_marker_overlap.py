@@ -17,10 +17,9 @@ from ... import data, style
 
 # Panel title: (scan, metric column, excluded receptors). The signal receptor is
 # artificial, so it is excluded from selectivity rankings.
-# TODO: the "Selectivity (RNA)" panel read 20260624_selec_scan_RNA-annot_full.csv,
-# which no longer exists in DATA_DIR; it is omitted until its scan is identified.
 METRIC_SCANS = {
     "Selectivity (WNN)": ("selec", "Selectivity", {data.SIGNAL_RECEPTOR}),
+    "Selectivity (RNA)": ("selec_RNA_annot", "Selectivity", {data.SIGNAL_RECEPTOR}),
     "KL Divergence": ("dist", "KL_Divergence", set()),
     "EMD": ("dist", "EMD", set()),
 }

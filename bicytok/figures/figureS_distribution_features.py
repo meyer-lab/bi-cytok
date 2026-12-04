@@ -39,7 +39,7 @@ POINT_ALPHA = 0.6
 SINGLE_COLOR = style.COLORS["off_target"]  # points of a single cell type
 FIT_ALPHA = 0.45
 
-HEIGHT = 9.0  # in
+HEIGHT = style.FIGURE_HEIGHT_MAX
 LEGEND_HEIGHT_RATIO = 0.3
 
 

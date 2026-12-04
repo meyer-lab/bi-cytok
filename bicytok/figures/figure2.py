@@ -19,7 +19,7 @@ LAYOUT = [
     ["_cell_types"] * 3,
 ]
 HEIGHT_RATIOS = [1, 1, 1, 1.3, 0.55]
-HEIGHT = 8.6  # in
+HEIGHT = style.FIGURE_HEIGHT_MAX
 
 TARG_CELL = "Treg"
 SIGNAL_RECEPTOR = "CD122"

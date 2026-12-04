@@ -81,6 +81,7 @@ CMAPS = {
 MM = 1 / 25.4  # inches per millimeter
 FIGURE_WIDTH_SINGLE = 87 * MM  # one manuscript column
 FIGURE_WIDTH_DOUBLE = 180 * MM  # full page width
+FIGURE_HEIGHT_MAX = 7.2  # in; leaves room for a caption on a letter page
 SAVE_DPI = 300  # raster output (PNG)
 
 # Standalone panel sizes (exploratory figures); composed figures size panels by layout

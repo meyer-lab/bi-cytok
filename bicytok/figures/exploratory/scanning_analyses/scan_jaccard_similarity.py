@@ -2,7 +2,8 @@
 per target cell type and absolute top-N threshold (see jaccard.py). The valency
 scenario is Figure 4a and the signal-receptor scenario a supplement
 (figureS_jaccard_signal.py); here, agreement between selectivity, EMD and KL
-divergence, between randomization seeds, and between a scan and post-hoc
+divergence, between randomization seeds, between raw and expression-normalized counts, and
+between a scan and post-hoc
 mean-expression filterings of it (each metric ranking its own pool, so
 filtered-out top hits count as lost), plus per-cell-type line plots and mean
 Jaccard tables for each scenario."""
@@ -54,9 +55,16 @@ SCENARIOS = {
         ],
         top_n_values=TOP_N_EXTENDED,
     ),
+    # Raw vs. non-zero-mean-normalized counts (target mean 100, Kx* bounds -15 to -5)
+    "normalization": dict(
+        metrics={
+            "Raw counts": ("selec", "Selectivity"),
+            "Normalized counts": ("selec_norm_filt_100", "Selectivity"),
+        },
+        comparisons=[("Raw counts", "Normalized counts")],
+        top_n_values=TOP_N_EXTENDED,
+    ),
 }
-# TODO: the qmd's (uninstantiated) raw vs. expression-normalized counts scenario
-# used 20260529_selec_scan_full_expr-matched.csv, which does not exist
 LINE_PANEL_SIZE = style.FIGSIZE["single_panel"]
 BOX_WIDTH_PER_TOP_N = 0.75  # in
 BOX_LEGEND_WIDTH = 1.6  # in, for legends right of the axes
@@ -72,10 +80,11 @@ def makeFigure():
         "signal": jaccard.compute_jaccard(**jaccard.SCENARIOS["signal"]),
         "metric_agreement": jaccard.compute_jaccard(**SCENARIOS["metric_agreement"]),
         "randomization": jaccard.compute_jaccard(**SCENARIOS["randomization"]),
+        "normalization": jaccard.compute_jaccard(**SCENARIOS["normalization"]),
         "filt": jaccard.compute_raw_topn_overlap(**SCENARIOS["filt_posthoc"]),
     }
     figs = {}
-    for name in ("metric_agreement", "randomization", "filt"):
+    for name in ("metric_agreement", "randomization", "normalization", "filt"):
         width = BOX_WIDTH_PER_TOP_N * len(res[name]["top_n_values"])
         fig, ax = plt.subplots(
             figsize=(
@@ -86,7 +95,13 @@ def makeFigure():
         )
         jaccard.jaccard_box(ax, res[name])
         figs[f"jaccard_{name}"] = fig
-    for name in ("valency", "signal", "metric_agreement", "randomization"):
+    for name in (
+        "valency",
+        "signal",
+        "metric_agreement",
+        "randomization",
+        "normalization",
+    ):
         figs[f"lines_{name}"] = jaccard_lines(res[name])
         print(f"\n{name}:")
         jaccard_summary(res[name])
