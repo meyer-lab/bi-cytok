@@ -41,7 +41,6 @@ affiliations:
 abstract: |
   Placeholder abstract text.
 Funding: "This work was supported by NIAID"
-bibliography: bibliography.bib
 csl: styles/nature.csl
 ---
 

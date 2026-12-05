@@ -18,6 +18,8 @@ format:
 # Panel letters written by fbuild, referenced by the panel/fig shortcodes
 metadata-files: [output/_panels.yml]
 shortcodes: [manuscript/styles/_panels.lua]
+# Citations are written as @doi:<DOI>; pandoc-cite fetches and caches their metadata
+filters: [pandoc-cite]
 
 crossref:
   custom:
