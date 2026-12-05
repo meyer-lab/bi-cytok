@@ -27,7 +27,8 @@ readme = "README.md"
 requires-python = ">= 3.13"
 
 [project.scripts]
-fbuild = "bicytok.figures.common:genFigure"
+fbuild = "bicytok.figures.common:main"
+fprune = "bicytok.figures.common:prune"
 distanceCSV = "bicytok.distance_metric_funcs:make_2D_distance_metrics"
 selectivity_scan = "bicytok.scan_runners:run_selectivity_scan"
 KL_EMD_scan = "bicytok.scan_runners:run_KL_EMD_scan"
@@ -42,7 +43,7 @@ dev = [
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
     "pyright>=1.1.384",
-    "ipykernel>=6.29.5",
+    "ipykernel>=7.0.1",
     "pyyaml>=6.0.2",
     "nbformat>=5.10.4",
     "nbclient>=0.10.2",
@@ -55,6 +56,9 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["bicytok"]
+
+[tool.pytest.ini_options]
+testpaths = ["bicytok"]
 
 [tool.ruff.lint]
 select = [

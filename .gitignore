@@ -95,19 +95,24 @@ dmypy.json
 .pyre/
 
 # Quarto stuff
-/.quarto/
+.quarto/
 _output/
+manuscript/.citation-cache/
 .figures/
 *.quarto_ipynb
 **/*.quarto_ipynb
 
-.vscode
+.zed
 output
 
 .DS_Store
 
 # Claude stuff
+.claude
 CLAUDE.local.md
+
+# Spell checker
+codebook.toml
 
 # Manuscript renderings
 /manuscript/*.pdf
