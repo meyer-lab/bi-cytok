@@ -27,7 +27,8 @@ readme = "README.md"
 requires-python = ">= 3.13"
 
 [project.scripts]
-fbuild = "bicytok.figures.common:genFigure"
+fbuild = "bicytok.figures.common:main"
+fprune = "bicytok.figures.common:prune"
 distanceCSV = "bicytok.distance_metric_funcs:make_2D_distance_metrics"
 selectivity_scan = "bicytok.scan_runners:run_selectivity_scan"
 KL_EMD_scan = "bicytok.scan_runners:run_KL_EMD_scan"
