@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import ot
+from joblib import Parallel, delayed
 from scipy import stats
 from sklearn.neighbors import KernelDensity
 
@@ -15,7 +16,10 @@ BW_METHOD = "scott"  # Bandwidth method for KDE
 KDE_GRID_MARGIN = 0.5  # Margin added to min/max for KDE grid
 KDE_GRID_SIZE = 10  # Number of points per dimension in KDE grid
 ENTROPY_EPS = 1e-6  # Small value to avoid log(0) in entropy calculations
-EMD_MAX_ITER = 10000  # Maximum iterations for EMD calculation
+EMD_MAX_ITER = 1000000  # Maximum iterations for EMD calculation. Sparse, zero-inflated
+# data leaves a fraction of 2D transport problems unsolved at lower caps, which returns
+# a truncated cost without raising an error. Raising the cap costs no measurable time
+# because converged solves exit early regardless.
 
 
 def calculate_KL_EMD(
@@ -86,11 +90,36 @@ def calculate_KL_EMD(
     return KL_div_val, EMD_val
 
 
+def mean_normalize_populations(
+    recAbundances: np.ndarray,
+    targ: np.ndarray,
+    offTarg: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Scales each receptor (column) by its mean across all cells, putting receptors of
+        differing magnitude on a comparable axis before distances are measured.
+        Receptors whose mean is zero across the sampled cells carry no signal and
+        would otherwise produce infinities, so they are left at zero.
+    Args:
+        recAbundances: abundances across cells (rows) and receptors (columns)
+        targ: boolean vector indicating indices of target cells
+        offTarg: boolean vector indicating indices of off-target cells
+    Return:
+        targNorms: normalized abundances of target cells
+        offTargNorms: normalized abundances of off-target cells
+    """
+
+    col_means = np.mean(recAbundances, axis=0)
+    divisor = np.where(col_means == 0, 1.0, col_means)
+    return recAbundances[targ, :] / divisor, recAbundances[offTarg, :] / divisor
+
+
 def KL_EMD_1D(
     recAbundances: np.ndarray,
     targ: np.ndarray,
     offTarg: np.ndarray,
     reg_strength: float | None = None,
+    n_jobs: int = 1,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Calculates 1D EMD and KL Divergence between target and off-target populations.
@@ -99,6 +128,8 @@ def KL_EMD_1D(
     :param recAbundances: abundances across cells (rows) and receptors (columns)
     :param targ: a numpy vector with boolean values indicating indices of target cells
     :param offTarg: vector with boolean values indicating indices of off-target cells
+    :param n_jobs: number of parallel workers; -1 uses all cores. Receptor
+        combinations are independent, so this scales close to linearly.
     :return:
         KL_div_vals: vector of KL Divergences per receptor
         EMD_vals: a vector of EMDs per receptor
@@ -109,11 +140,7 @@ def KL_EMD_1D(
     )  # Check that targ and offTarg are only boolean
     assert sum(targ) != 0 and sum(offTarg) != 0
 
-    KL_div_vals = np.full(recAbundances.shape[1], np.nan)
-    EMD_vals = np.full(recAbundances.shape[1], np.nan)
-
-    targNorms = recAbundances[targ, :] / np.mean(recAbundances, axis=0)
-    offTargNorms = recAbundances[offTarg, :] / np.mean(recAbundances, axis=0)
+    targNorms, offTargNorms = mean_normalize_populations(recAbundances, targ, offTarg)
 
     assert targNorms.shape[0] == sum(
         targ
@@ -122,19 +149,17 @@ def KL_EMD_1D(
         targNorms.shape[0] != recAbundances.shape[0]
     )  # Check that not all cells are target cells
 
-    for rec in range(recAbundances.shape[1]):
-        targAbun = targNorms[:, rec]
-        offTargAbun = offTargNorms[:, rec]
-
-        assert np.allclose(
-            targAbun, recAbundances[targ, rec] / np.mean(recAbundances[:, rec])
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(calculate_KL_EMD)(
+            targNorms[:, rec].reshape(-1, 1),
+            offTargNorms[:, rec].reshape(-1, 1),
+            reg_strength,
         )
+        for rec in range(recAbundances.shape[1])
+    )
 
-        KL_div_vals[rec], EMD_vals[rec] = calculate_KL_EMD(
-            targAbun.reshape(-1, 1),
-            offTargAbun.reshape(-1, 1),
-            reg_strength=reg_strength,
-        )
+    KL_div_vals = np.array([kl for kl, _ in results])
+    EMD_vals = np.array([emd for _, emd in results])
 
     return KL_div_vals, EMD_vals
 
@@ -145,6 +170,7 @@ def KL_EMD_2D(
     offTarg: np.ndarray,
     calc_1D: bool = True,
     reg_strength: float | None = None,
+    n_jobs: int = 1,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Calculates 2D EMD and KL Divergence between the target and off-target populations
@@ -154,6 +180,8 @@ def KL_EMD_2D(
     :param targ: a numpy vector with boolean values indicating indices of target cells
     :param offTarg: vector with boolean values indicating indices of off-target cells
     :param calc_1D: whether to calculate 1D distances
+    :param n_jobs: number of parallel workers; -1 uses all cores. Receptor
+        combinations are independent, so this scales close to linearly.
     :return:
         KL_div_vals: an array of KL Divergences between the on- and off-target
             abundances of multiple receptors for each entry the value is calculated
@@ -169,8 +197,7 @@ def KL_EMD_2D(
     KL_div_vals = np.full((recAbundances.shape[1], recAbundances.shape[1]), np.nan)
     EMD_vals = np.full((recAbundances.shape[1], recAbundances.shape[1]), np.nan)
 
-    targNorms = recAbundances[targ, :] / np.mean(recAbundances, axis=0)
-    offTargNorms = recAbundances[offTarg, :] / np.mean(recAbundances, axis=0)
+    targNorms, offTargNorms = mean_normalize_populations(recAbundances, targ, offTarg)
 
     assert targNorms.shape[0] == sum(targ)
     assert targNorms.shape[0] != recAbundances.shape[0]
@@ -178,25 +205,24 @@ def KL_EMD_2D(
     row, col = np.tril_indices(
         recAbundances.shape[1], k=0
     )  # k=0 includes diagonals which are 1D distances
-    for rec1, rec2 in zip(row, col, strict=False):
-        if not calc_1D and rec1 == rec2:
-            continue
+    pairs = [
+        (rec1, rec2)
+        for rec1, rec2 in zip(row, col, strict=False)
+        if calc_1D or rec1 != rec2
+    ]
 
-        targAbun1, targAbun2 = targNorms[:, rec1], targNorms[:, rec2]
-        offTargAbun1, offTargAbun2 = offTargNorms[:, rec1], offTargNorms[:, rec2]
-
-        assert np.allclose(
-            targAbun1, recAbundances[targ, rec1] / np.mean(recAbundances[:, rec1])
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(calculate_KL_EMD)(
+            np.column_stack((targNorms[:, rec1], targNorms[:, rec2])),
+            np.column_stack((offTargNorms[:, rec1], offTargNorms[:, rec2])),
+            reg_strength,
         )
+        for rec1, rec2 in pairs
+    )
 
-        targAbunAll = np.vstack((targAbun1, targAbun2)).transpose()
-        offTargAbunAll = np.vstack((offTargAbun1, offTargAbun2)).transpose()
-
-        assert targAbunAll.shape == (np.sum(targ), 2)
-
-        KL_div_vals[rec1, rec2], EMD_vals[rec1, rec2] = calculate_KL_EMD(
-            targAbunAll, offTargAbunAll, reg_strength=reg_strength
-        )
+    for (rec1, rec2), (kl, emd) in zip(pairs, results, strict=True):
+        KL_div_vals[rec1, rec2] = kl
+        EMD_vals[rec1, rec2] = emd
 
     return KL_div_vals, EMD_vals
 
@@ -234,8 +260,7 @@ def KL_EMD_3D(
         (recAbundances.shape[1], recAbundances.shape[1], recAbundances.shape[1]), np.nan
     )
 
-    targNorms = recAbundances[targ, :] / np.mean(recAbundances, axis=0)
-    offTargNorms = recAbundances[offTarg, :] / np.mean(recAbundances, axis=0)
+    targNorms, offTargNorms = mean_normalize_populations(recAbundances, targ, offTarg)
 
     assert targNorms.shape[0] == sum(targ)
     assert targNorms.shape[0] != recAbundances.shape[0]
@@ -255,10 +280,6 @@ def KL_EMD_3D(
             offTargNorms[:, rec1],
             offTargNorms[:, rec2],
             offTargNorms[:, rec3],
-        )
-
-        assert np.allclose(
-            targAbun1, recAbundances[targ, rec1] / np.mean(recAbundances[:, rec1])
         )
 
         targAbunAll = np.vstack((targAbun1, targAbun2, targAbun3)).transpose()

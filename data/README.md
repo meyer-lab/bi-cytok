@@ -29,9 +29,16 @@ Single-cell CITE-seq surface-marker (antibody-derived) counts.
 Single-cell RNA-seq expression restricted to surface-protein-coding genes.
 
 - **Shape:** 161,764 cells (rows) × 490 columns.
-- **Grain:** one row per cell. Columns are gene symbols (e.g. `TNFRSF18`, `TNFRSF4`),
-  plus a leading `Unnamed: 0` index column carried over from the source.
-- **Loaded by:** `importRNACITE()`.
+- **Grain:** one row per cell. 486 columns are gene symbols (e.g. `TNFRSF18`,
+  `TNFRSF4`), plus a leading `Unnamed: 0` index column carried over from the source
+  and duplicate `CellType1`/`CellType2`/`CellType3` annotation columns identical to
+  those in `CITE_cell_type_annotations.parquet`.
+- **Values:** raw integer UMI counts. ~90% of entries are zero and per-cell library
+  size varies several-fold, so these require depth normalization
+  (`normalize_counts`) before distance metrics are calculated — unlike the ADT
+  counts, which are roughly depth-comparable across cells.
+- **Loaded by:** `importRNACITE()` for the raw frame, or `importRNA(annotation=...)`
+  for a gene-only frame paired with cell type labels, mirroring `importCITE`.
 - **Row alignment:** row `i` corresponds to the same cell as row `i` in
   `CITE_cell_type_annotations.parquet` and `CITEdata_SurfMarkers.parquet`.
 - **Source / citation:** Hao et al., Cell 2021,
