@@ -41,11 +41,12 @@ affiliations:
 abstract: |
   Placeholder abstract text.
 Funding: "This work was supported by NIAID"
-bibliography: bibliography.bib
 csl: styles/nature.csl
 ---
 
 ```{=typst}
+// Figures are built at full page width: float them across both text columns
+#set figure(placement: auto, scope: "parent")
 // Supplemental figures render as "Figure S1" (no space) in both captions and refs.
 #let suppfig-kind = "quarto-float-suppfig"
 #let suppfig-num(loc) = "S" + numbering("1", ..counter(figure.where(kind: suppfig-kind)).at(loc))
