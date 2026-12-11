@@ -36,13 +36,72 @@ def importCITE(annotation: str = "CellType2"):
     return CITEmarkerDF, cell_types
 
 
-def importRNACITE():
+def importRNA(annotation: str = "CellType2"):
     """
-    Loads mRNA counts of surface markers.
+    Loads single-cell RNA counts of surface-protein-coding genes and the matching cell
+    type annotations, mirroring the return contract of importCITE so that either
+    modality can feed the same scanning functions.
     See data/README.md for details on the source and meaning of the data.
+
+    Args:
+        annotation: name of the cell type annotation column to return. One of
+            "CellType1", "CellType2", "CellType3" (weighted nearest neighbor
+            annotations) or "CellType1_RNA", "CellType2_RNA" (transcript-based
+            annotations).
+    Returns:
+        RNAmarkerDF: DataFrame of raw gene counts with genes as columns.
+        cell_types: Series of cell type labels named "Cell Type", aligned by row
+            position to RNAmarkerDF.
     """
-    RNAsurfDF = pd.read_parquet(path_here / "data" / "RNAseqSurface.parquet")
-    return RNAsurfDF
+    RNAmarkerDF = pd.read_parquet(path_here / "data" / "RNAseqSurface.parquet")
+    annotDF = pd.read_parquet(path_here / "data" / "CITE_cell_type_annotations.parquet")
+
+    assert annotation in annotDF.columns, (
+        f"Annotation '{annotation}' not found; "
+        f"available annotations: {list(annotDF.columns)}"
+    )
+
+    # The source file carries an index column and a duplicate copy of the WNN
+    # annotations; labels are taken from the shared annotation file instead.
+    non_gene_cols = [
+        col
+        for col in RNAmarkerDF.columns
+        if col.startswith("Unnamed") or col.startswith("CellType")
+    ]
+    RNAmarkerDF = RNAmarkerDF.drop(columns=non_gene_cols)
+    cell_types = annotDF[annotation].rename("Cell Type")
+    return RNAmarkerDF, cell_types
+
+
+def normalize_counts(
+    counts: np.ndarray,
+    target_sum: float | None = 1e4,
+    log: bool = True,
+) -> np.ndarray:
+    """
+    Converts raw per-cell counts into depth-corrected, variance-stabilized values.
+    For application to mRNA counts, which suffer from sequencing depth variation
+    across cells, not ADT counts.
+
+    Args:
+        counts: raw counts (rows: cells, columns: genes)
+        target_sum: per-cell total that each cell is scaled to; None skips depth
+            correction
+        log: whether to apply a log1p transform
+    Return:
+        normalized counts, same shape as counts
+    """
+
+    normalized = np.array(counts, dtype=float, copy=True)
+
+    if target_sum is not None:
+        lib_sizes = normalized.sum(axis=1, keepdims=True)
+        normalized = normalized * target_sum / np.where(lib_sizes == 0, 1.0, lib_sizes)
+
+    if log:
+        normalized = np.log1p(normalized)
+
+    return normalized
 
 
 def import_cell_densities(tissue: str = None) -> pd.DataFrame:

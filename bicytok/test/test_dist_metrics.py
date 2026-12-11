@@ -91,3 +91,32 @@ def test_invalid_distance_function_inputs():
 
     with pytest.raises(AssertionError):
         KL_EMD_3D(recAbundances, targ, np.full_like(offTarg, False))
+
+
+def test_parallel_matches_serial():
+    """n_jobs must not change results, only the time taken to produce them."""
+    recAbundances, targ, offTarg = sample_data(n_obs=60, n_var=6)
+    targ = np.array(targ, dtype=bool)
+    offTarg = np.array(offTarg, dtype=bool)
+
+    kl_serial, emd_serial = KL_EMD_2D(recAbundances, targ, offTarg, n_jobs=1)
+    kl_parallel, emd_parallel = KL_EMD_2D(recAbundances, targ, offTarg, n_jobs=2)
+
+    assert np.allclose(np.nan_to_num(kl_serial), np.nan_to_num(kl_parallel))
+    assert np.allclose(np.nan_to_num(emd_serial), np.nan_to_num(emd_parallel))
+
+
+def test_zero_mean_receptor_is_finite():
+    """
+    Sparse data (e.g. scRNA-seq) can yield receptors that are zero across a sample;
+    these must not divide by zero and poison the whole scan.
+    """
+    recAbundances, targ, offTarg = sample_data(n_obs=60, n_var=4)
+    targ = np.array(targ, dtype=bool)
+    offTarg = np.array(offTarg, dtype=bool)
+    recAbundances[:, 0] = 0.0
+
+    KL_div_vals, EMD_vals = KL_EMD_1D(recAbundances, targ, offTarg)
+
+    assert np.isfinite(KL_div_vals).all()
+    assert np.isfinite(EMD_vals).all()

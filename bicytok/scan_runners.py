@@ -12,10 +12,34 @@ import yaml
 
 from .imports import (
     importCITE,
+    importRNA,
     match_receptor_abundances,
+    normalize_counts,
     sample_prototype_signal_receptor,
 )
 from .scanning_funcs import sample_cells, scan_KL_EMD, scan_selectivity
+
+# Preprocessing defaults per measurement modality.
+MODALITY_DEFAULTS = {
+    "CITE": {
+        "loader": importCITE,
+        "sample_size": 1000,
+        "min_avg_count": 5,
+        "min_detection_frac": 0.0006,
+        "expr_match": "non-zero mean",
+        "norm_target_sum": None,
+        "norm_log": False,
+    },
+    "RNA": {
+        "loader": importRNA,
+        "sample_size": 800,
+        "min_avg_count": 0.0,
+        "min_detection_frac": 0.0125,
+        "expr_match": None,
+        "norm_target_sum": 1e4,
+        "norm_log": True,
+    },
+}
 
 
 def run_selectivity_scan():
@@ -239,52 +263,78 @@ def run_KL_EMD_scan():
     parser.add_argument(
         "--output-path", default="/home/sama/receptor_sweep_data/tmp_KL-EMD_scan.csv"
     )
+    parser.add_argument("--modality", default="CITE", choices=list(MODALITY_DEFAULTS))
+    parser.add_argument("--n-jobs", type=int, default=1)
+    parser.add_argument(
+        "--targ-cell-types",
+        nargs="+",
+        default=None,
+        help="Target cell types to scan; defaults to every cell type present",
+    )
     args = parser.parse_args()
     output_path = args.output_path
+    modality = args.modality
+    n_jobs = args.n_jobs
+    modality_defaults = MODALITY_DEFAULTS[modality]
 
     # General parameters (match selectivity scans)
-    annotation_type = "CellType2"  # CITE-seq cell type annotation column; e.g. "CellType2" (WNN) or "CellType2_RNA" (transcript-based)
-    sample_size = 1000
-    min_avg_count = 5  # Expression threshold
-    min_nonzero_cells = 100  # Minimum number of nonzero cells required per receptor, so the non-zero mean divisor isn't estimated from too few samples
+    annotation_type = "CellType2"  # Cell type annotation column name; e.g. "CellType2" (WNN) or "CellType2_RNA" (transcript-based)
+    sample_size = modality_defaults[
+        "sample_size"
+    ]  # Cells per scan, split between target and off-target
+    min_avg_count = modality_defaults["min_avg_count"]  # Expression threshold
+    min_detection_frac = modality_defaults[
+        "min_detection_frac"
+    ]  # Fraction of cells a receptor must be detected in
     receptors = None  # Receptors to analyze; list or None for all
     cell_types = None  # Cell types to analyze; list or None for all
     targ_cell_types = (
-        None  # Target cell types for selectivity calculation; list or None for all
-    )
+        args.targ_cell_types
+    )  # Target cell types to scan; list or None for all
     exclude_cell_types = False  # Boolean to exclude cell types not in cell_types list
-    expr_match = "non-zero mean"  # Divisor statistic for expression matching: "mean", "non-zero mean", or None (no matching)
+    norm_target_sum = modality_defaults[
+        "norm_target_sum"
+    ]  # Per-cell total each cell is scaled to, or None to skip depth correction
+    norm_log = modality_defaults["norm_log"]  # Whether to log1p transform counts
+    expr_match = modality_defaults[
+        "expr_match"
+    ]  # Divisor statistic for expression matching: "mean", "non-zero mean", or None (no matching)
     expr_match_target = (
         1000  # Reference abundance level (C) that receptors are matched to
     )
-    rand_state = 42  # Random seed for sampling cells from the CITE-seq data
+    rand_state = 42  # Random seed for sampling cells
 
     # Distance metric scan parameters
-    off_targ_ratio_threshold = None  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; 1.0 matches strict "higher target than off-target" filtering
+    off_targ_ratio_threshold = 1.0  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; 1.0 matches strict "higher target than off-target" filtering
 
     # Load and define receptor set
-    CITE_DF, cite_labels = importCITE(annotation_type)
-    epitopes = CITE_DF.columns.tolist()
+    marker_df, cell_labels = modality_defaults["loader"](annotation_type)
+    epitopes = marker_df.columns.tolist()
     if receptors is None:
         receptors = list(epitopes)
 
     # Filter lowly expressed and too-sparse receptors
-    mean_expr = CITE_DF[receptors].mean(axis=0)
-    nonzero_counts = (CITE_DF[receptors] != 0).sum(axis=0)
+    min_nonzero_cells = int(np.ceil(min_detection_frac * marker_df.shape[0]))
+    mean_expr = marker_df[receptors].mean(axis=0)
+    nonzero_counts = (marker_df[receptors] != 0).sum(axis=0)
     selected_receptors = mean_expr[
         (mean_expr >= min_avg_count) & (nonzero_counts >= min_nonzero_cells)
     ].index.tolist()
-    assert len(selected_receptors) > 0, "No receptors pass the expression threshold"
-    epitopes_df = CITE_DF[selected_receptors].copy()
-    epitopes_df["Cell Type"] = cite_labels
+    assert len(selected_receptors) > 0, (
+        f"No receptors detected in >= {min_detection_frac:.2%} of "
+        f"{marker_df.shape[0]} cells ({min_nonzero_cells} cells)"
+    )
+    epitopes_df = marker_df[selected_receptors].copy()
+    epitopes_df["Cell Type"] = cell_labels
     receptors = selected_receptors
 
     # Filter out unused cell types
     if cell_types is not None and exclude_cell_types:
         epitopes_df = epitopes_df[epitopes_df["Cell Type"].isin(cell_types)]
 
-    # Match receptor abundances to a common reference level
+    # Correct for sequencing depth, then match abundances to a common reference level
     rec_abundances = epitopes_df.drop(columns=["Cell Type"]).to_numpy()
+    rec_abundances = normalize_counts(rec_abundances, norm_target_sum, norm_log)
     rec_abundances = match_receptor_abundances(
         rec_abundances, expr_match, expr_match_target
     )
@@ -315,6 +365,7 @@ def run_KL_EMD_scan():
         sample_size=sample_size,
         off_targ_ratio_threshold=off_targ_ratio_threshold,
         rand_state=rand_state,
+        n_jobs=n_jobs,
     )
 
     # Save flattened results
@@ -342,10 +393,15 @@ def run_KL_EMD_scan():
         "scan_type": "KL_EMD",
         "output_csv": output_path,
         "general": {
+            "modality": modality,
+            "norm_target_sum": norm_target_sum,
+            "norm_log": norm_log,
             "annotation_type": annotation_type,
             "sample_size": sample_size,
             "min_expression_threshold": min_avg_count,
+            "min_detection_frac": min_detection_frac,
             "min_nonzero_cells": min_nonzero_cells,
+            "n_cells_total": int(marker_df.shape[0]),
             "exclude_unused_cell_types": exclude_cell_types,
             "dim": 2,
             "expr_match": expr_match,

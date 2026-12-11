@@ -68,6 +68,7 @@ def scan_KL_EMD(
     sample_size: int = 100,
     off_targ_ratio_threshold: float | None = None,
     rand_state: int = 42,
+    n_jobs: int = 1,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Calculate KL divergence and EMD for all receptor combinations across target cell
@@ -88,7 +89,9 @@ def scan_KL_EMD(
             values relax it to only exclude receptors with a disproportionately high
             off-target:target ratio. None disables filtering. Filtering is applied per
             cell type after sampling, so valid receptors may differ across cell types.
-        rand_state: random seed for sampling cells from the CITE-seq data
+        rand_state: random seed for sampling cells
+        n_jobs: number of parallel workers passed to the distance metric functions;
+            -1 uses all cores
 
     Outputs:
         KL_div_vals_scan: KL divergence values for all receptor combinations and cell types
@@ -144,11 +147,15 @@ def scan_KL_EMD(
             filtered_abundances = sampled_rec_abundances
 
         if dim == 1:
-            kl, emd = KL_EMD_1D(filtered_abundances, targ_mask, off_targ_mask)
+            kl, emd = KL_EMD_1D(
+                filtered_abundances, targ_mask, off_targ_mask, n_jobs=n_jobs
+            )
             KL_div_vals_scan[valid_indices, i] = kl
             EMD_vals_scan[valid_indices, i] = emd
         elif dim == 2:
-            kl, emd = KL_EMD_2D(filtered_abundances, targ_mask, off_targ_mask)
+            kl, emd = KL_EMD_2D(
+                filtered_abundances, targ_mask, off_targ_mask, n_jobs=n_jobs
+            )
             for li, gi in enumerate(valid_indices):
                 KL_div_vals_scan[gi, valid_indices, i] = kl[li, :]
                 EMD_vals_scan[gi, valid_indices, i] = emd[li, :]
