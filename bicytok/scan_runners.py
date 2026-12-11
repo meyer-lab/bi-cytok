@@ -23,13 +23,15 @@ from .scanning_funcs import sample_cells, scan_KL_EMD, scan_selectivity
 # and roughly depth-comparable across cells, so they skip count normalization and are
 # placed on a common scale by expression matching. scRNA-seq counts are ~90% zeros
 # with several-fold depth variation, so they are depth-corrected and log-transformed
-# instead, and the detection floor is expressed in cells rather than mean counts.
+# instead, and genes are screened on how widely they are detected rather than on mean
+# count. Detection is a fraction of cells, not a count, so the same defaults carry over
+# to datasets of a different size.
 MODALITY_DEFAULTS = {
     "CITE": {
         "loader": importCITE,
         "sample_size": 1000,
         "min_avg_count": 5,
-        "min_nonzero_cells": 100,
+        "min_detection_frac": 0.0006,
         "expr_match": "non-zero mean",
         "norm_target_sum": None,
         "norm_log": False,
@@ -38,7 +40,7 @@ MODALITY_DEFAULTS = {
         "loader": importRNA,
         "sample_size": 800,
         "min_avg_count": 0.0,
-        "min_nonzero_cells": 2000,
+        "min_detection_frac": 0.0125,
         "expr_match": None,
         "norm_target_sum": 1e4,
         "norm_log": True,
@@ -282,14 +284,14 @@ def run_KL_EMD_scan():
     modality_defaults = MODALITY_DEFAULTS[modality]
 
     # General parameters (match selectivity scans)
-    annotation_type = "CellType2"  # Cell type annotation column; e.g. "CellType2" (WNN) or "CellType2_RNA" (transcript-based)
+    annotation_type = "CellType2"  # Cell type annotation column name; e.g. "CellType2" (WNN) or "CellType2_RNA" (transcript-based)
     sample_size = modality_defaults[
         "sample_size"
     ]  # Cells per scan, split between target and off-target
     min_avg_count = modality_defaults["min_avg_count"]  # Expression threshold
-    min_nonzero_cells = modality_defaults[
-        "min_nonzero_cells"
-    ]  # Minimum number of nonzero cells required per receptor, so the non-zero mean divisor isn't estimated from too few samples
+    min_detection_frac = modality_defaults[
+        "min_detection_frac"
+    ]  # Fraction of cells a receptor must be detected in; screens out dropout-dominated genes and keeps the non-zero mean divisor from being estimated from too few cells
     receptors = None  # Receptors to analyze; list or None for all
     cell_types = None  # Cell types to analyze; list or None for all
     targ_cell_types = (
@@ -309,7 +311,7 @@ def run_KL_EMD_scan():
     rand_state = 42  # Random seed for sampling cells
 
     # Distance metric scan parameters
-    off_targ_ratio_threshold = None  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; 1.0 matches strict "higher target than off-target" filtering
+    off_targ_ratio_threshold = 1.0  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; 1.0 matches strict "higher target than off-target" filtering
 
     # Load and define receptor set
     marker_df, cell_labels = modality_defaults["loader"](annotation_type)
@@ -318,12 +320,16 @@ def run_KL_EMD_scan():
         receptors = list(epitopes)
 
     # Filter lowly expressed and too-sparse receptors
+    min_nonzero_cells = int(np.ceil(min_detection_frac * marker_df.shape[0]))
     mean_expr = marker_df[receptors].mean(axis=0)
     nonzero_counts = (marker_df[receptors] != 0).sum(axis=0)
     selected_receptors = mean_expr[
         (mean_expr >= min_avg_count) & (nonzero_counts >= min_nonzero_cells)
     ].index.tolist()
-    assert len(selected_receptors) > 0, "No receptors pass the expression threshold"
+    assert len(selected_receptors) > 0, (
+        f"No receptors detected in >= {min_detection_frac:.2%} of "
+        f"{marker_df.shape[0]} cells ({min_nonzero_cells} cells)"
+    )
     epitopes_df = marker_df[selected_receptors].copy()
     epitopes_df["Cell Type"] = cell_labels
     receptors = selected_receptors
@@ -399,7 +405,9 @@ def run_KL_EMD_scan():
             "annotation_type": annotation_type,
             "sample_size": sample_size,
             "min_expression_threshold": min_avg_count,
+            "min_detection_frac": min_detection_frac,
             "min_nonzero_cells": min_nonzero_cells,
+            "n_cells_total": int(marker_df.shape[0]),
             "exclude_unused_cell_types": exclude_cell_types,
             "dim": 2,
             "expr_match": expr_match,
