@@ -37,8 +37,9 @@ Single-cell RNA-seq expression restricted to surface-protein-coding genes.
   size varies several-fold, so these require depth normalization
   (`normalize_counts`) before distance metrics are calculated — unlike the ADT
   counts, which are roughly depth-comparable across cells.
-- **Loaded by:** `importRNACITE()` for the raw frame, or `importRNA(annotation=...)`
-  for a gene-only frame paired with cell type labels, mirroring `importCITE`.
+- **Loaded by:** `importRNA(annotation=...)`, which drops the index and duplicate
+  annotation columns and pairs the genes with cell type labels taken from
+  `CITE_cell_type_annotations.parquet`, mirroring `importCITE`.
 - **Row alignment:** row `i` corresponds to the same cell as row `i` in
   `CITE_cell_type_annotations.parquet` and `CITEdata_SurfMarkers.parquet`.
 - **Source / citation:** Hao et al., Cell 2021,

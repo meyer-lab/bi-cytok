@@ -36,15 +36,6 @@ def importCITE(annotation: str = "CellType2"):
     return CITEmarkerDF, cell_types
 
 
-def importRNACITE():
-    """
-    Loads mRNA counts of surface markers.
-    See data/README.md for details on the source and meaning of the data.
-    """
-    RNAsurfDF = pd.read_parquet(path_here / "data" / "RNAseqSurface.parquet")
-    return RNAsurfDF
-
-
 def importRNA(annotation: str = "CellType2"):
     """
     Loads single-cell RNA counts of surface-protein-coding genes and the matching cell
