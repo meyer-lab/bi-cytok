@@ -16,10 +16,7 @@ BW_METHOD = "scott"  # Bandwidth method for KDE
 KDE_GRID_MARGIN = 0.5  # Margin added to min/max for KDE grid
 KDE_GRID_SIZE = 10  # Number of points per dimension in KDE grid
 ENTROPY_EPS = 1e-6  # Small value to avoid log(0) in entropy calculations
-EMD_MAX_ITER = 1000000  # Maximum iterations for EMD calculation. Sparse, zero-inflated
-# data leaves a fraction of 2D transport problems unsolved at lower caps, which returns
-# a truncated cost without raising an error. Raising the cap costs no measurable time
-# because converged solves exit early regardless.
+EMD_MAX_ITER = 1000000  # Maximum iterations for EMD calculation
 
 
 def calculate_KL_EMD(
@@ -97,14 +94,14 @@ def mean_normalize_populations(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Scales each receptor (column) by its mean across all cells, putting receptors of
-        differing magnitude on a comparable axis before distances are measured.
-        Receptors whose mean is zero across the sampled cells carry no signal and
-        would otherwise produce infinities, so they are left at zero.
-    Args:
-        recAbundances: abundances across cells (rows) and receptors (columns)
-        targ: boolean vector indicating indices of target cells
-        offTarg: boolean vector indicating indices of off-target cells
-    Return:
+    differing magnitude on a comparable axis before distances are measured.
+    Receptors whose mean is zero across the sampled cells carry no signal and
+    would otherwise produce infinities, so they are left at zero.
+
+    :param recAbundances: abundances across cells (rows) and receptors (columns)
+    :param targ: boolean vector indicating indices of target cells
+    :param offTarg: boolean vector indicating indices of off-target cells
+    :return:
         targNorms: normalized abundances of target cells
         offTargNorms: normalized abundances of off-target cells
     """
@@ -128,8 +125,7 @@ def KL_EMD_1D(
     :param recAbundances: abundances across cells (rows) and receptors (columns)
     :param targ: a numpy vector with boolean values indicating indices of target cells
     :param offTarg: vector with boolean values indicating indices of off-target cells
-    :param n_jobs: number of parallel workers; -1 uses all cores. Receptor
-        combinations are independent, so this scales close to linearly.
+    :param n_jobs: number of parallel workers; -1 uses all CPU cores.
     :return:
         KL_div_vals: vector of KL Divergences per receptor
         EMD_vals: a vector of EMDs per receptor
@@ -180,8 +176,7 @@ def KL_EMD_2D(
     :param targ: a numpy vector with boolean values indicating indices of target cells
     :param offTarg: vector with boolean values indicating indices of off-target cells
     :param calc_1D: whether to calculate 1D distances
-    :param n_jobs: number of parallel workers; -1 uses all cores. Receptor
-        combinations are independent, so this scales close to linearly.
+    :param n_jobs: number of parallel workers; -1 uses all CPU cores.
     :return:
         KL_div_vals: an array of KL Divergences between the on- and off-target
             abundances of multiple receptors for each entry the value is calculated

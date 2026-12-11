@@ -80,17 +80,14 @@ def normalize_counts(
 ) -> np.ndarray:
     """
     Converts raw per-cell counts into depth-corrected, variance-stabilized values.
-        Sequencing depth varies several-fold between cells in scRNA-seq, and differs
-        systematically between tissue preparations, so without this correction the
-        distance metrics partly measure capture efficiency rather than biology.
-        Antibody-derived counts are already roughly depth-comparable and can skip
-        this step.
+    For application to mRNA counts, which suffer from sequencing depth variation
+    across cells, not ADT counts.
+
     Args:
         counts: raw counts (rows: cells, columns: genes)
         target_sum: per-cell total that each cell is scaled to; None skips depth
             correction
-        log: whether to apply a log1p transform, which keeps a handful of highly
-            expressed genes from dominating the EMD
+        log: whether to apply a log1p transform
     Return:
         normalized counts, same shape as counts
     """

@@ -19,13 +19,7 @@ from .imports import (
 )
 from .scanning_funcs import sample_cells, scan_KL_EMD, scan_selectivity
 
-# Preprocessing defaults per measurement modality. Antibody-derived counts are dense
-# and roughly depth-comparable across cells, so they skip count normalization and are
-# placed on a common scale by expression matching. scRNA-seq counts are ~90% zeros
-# with several-fold depth variation, so they are depth-corrected and log-transformed
-# instead, and genes are screened on how widely they are detected rather than on mean
-# count. Detection is a fraction of cells, not a count, so the same defaults carry over
-# to datasets of a different size.
+# Preprocessing defaults per measurement modality.
 MODALITY_DEFAULTS = {
     "CITE": {
         "loader": importCITE,
@@ -291,7 +285,7 @@ def run_KL_EMD_scan():
     min_avg_count = modality_defaults["min_avg_count"]  # Expression threshold
     min_detection_frac = modality_defaults[
         "min_detection_frac"
-    ]  # Fraction of cells a receptor must be detected in; screens out dropout-dominated genes and keeps the non-zero mean divisor from being estimated from too few cells
+    ]  # Fraction of cells a receptor must be detected in
     receptors = None  # Receptors to analyze; list or None for all
     cell_types = None  # Cell types to analyze; list or None for all
     targ_cell_types = (
