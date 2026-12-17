@@ -173,7 +173,11 @@ def figure_module(figure: str) -> str | None:
     matches = list((FIGURES_DIR / EXPLORATORY_DIR).rglob(f"{figure}.py"))
     if len(matches) > 1:
         raise SystemExit(f"{len(matches)} exploratory modules are named {figure!r}")
-    return matches[0].relative_to(FIGURES_DIR).with_suffix("").as_posix() if matches else None
+    return (
+        matches[0].relative_to(FIGURES_DIR).with_suffix("").as_posix()
+        if matches
+        else None
+    )
 
 
 def cache(func):
@@ -249,7 +253,9 @@ def _upstream_sources(func) -> dict[str, str | None]:
     files = {
         Path(m.__file__)
         for n, m in list(sys.modules.items())
-        if n.split(".")[0] == package and n not in ignored and getattr(m, "__file__", None)
+        if n.split(".")[0] == package
+        and n not in ignored
+        and getattr(m, "__file__", None)
     }
     return {str(f.relative_to(REPO_DIR)): _file_hash(f) for f in sorted(files)}
 

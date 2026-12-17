@@ -1,5 +1,6 @@
 from itertools import combinations_with_replacement
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import ot
@@ -145,13 +146,16 @@ def KL_EMD_1D(
         targNorms.shape[0] != recAbundances.shape[0]
     )  # Check that not all cells are target cells
 
-    results = Parallel(n_jobs=n_jobs)(
-        delayed(calculate_KL_EMD)(
-            targNorms[:, rec].reshape(-1, 1),
-            offTargNorms[:, rec].reshape(-1, 1),
-            reg_strength,
-        )
-        for rec in range(recAbundances.shape[1])
+    results = cast(
+        list[tuple[float, float]],
+        Parallel(n_jobs=n_jobs)(
+            delayed(calculate_KL_EMD)(
+                targNorms[:, rec].reshape(-1, 1),
+                offTargNorms[:, rec].reshape(-1, 1),
+                reg_strength,
+            )
+            for rec in range(recAbundances.shape[1])
+        ),
     )
 
     KL_div_vals = np.array([kl for kl, _ in results])
@@ -206,13 +210,16 @@ def KL_EMD_2D(
         if calc_1D or rec1 != rec2
     ]
 
-    results = Parallel(n_jobs=n_jobs)(
-        delayed(calculate_KL_EMD)(
-            np.column_stack((targNorms[:, rec1], targNorms[:, rec2])),
-            np.column_stack((offTargNorms[:, rec1], offTargNorms[:, rec2])),
-            reg_strength,
-        )
-        for rec1, rec2 in pairs
+    results = cast(
+        list[tuple[float, float]],
+        Parallel(n_jobs=n_jobs)(
+            delayed(calculate_KL_EMD)(
+                np.column_stack((targNorms[:, rec1], targNorms[:, rec2])),
+                np.column_stack((offTargNorms[:, rec1], offTargNorms[:, rec2])),
+                reg_strength,
+            )
+            for rec1, rec2 in pairs
+        ),
     )
 
     for (rec1, rec2), (kl, emd) in zip(pairs, results, strict=True):
