@@ -52,7 +52,6 @@ def run_selectivity_scan():
     annotation_type = "CellType2"  # CITE-seq cell type annotation column; e.g. "CellType2" (WNN) or "CellType2_RNA" (transcript-based)
     sample_size = 1000
     min_avg_count = 5  # Expression threshold
-    min_nonzero_cells = 0  # Minimum number of nonzero cells required per receptor, so the non-zero mean divisor isn't estimated from too few samples
     receptors = None  # Receptors to analyze; list or None for all
     cell_types = None  # Cell types to analyze; list or None for all
     targ_cell_types = (
@@ -75,7 +74,7 @@ def run_selectivity_scan():
     init = [6.0, 7.0, 7.0, -9.0]  # Initial optimization values
     signal = "prototype"  # Define signal receptor; "prototype" or receptor name
     asym_targs = False  # Calculates both symmetric cases (rec1, rec2) and (rec2, rec1)
-    off_targ_ratio_threshold = 1.0  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; 1.0 matches strict "higher target than off-target" filtering
+    off_targ_ratio_threshold = None  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; the binding model already penalizes off-target binding, so no pre-filtering is applied
 
     # Load and define receptor set
     CITE_DF, cite_labels = importCITE(annotation_type)
@@ -86,12 +85,9 @@ def run_selectivity_scan():
         f"Signal receptor '{signal}' not found in receptors list"
     )
 
-    # Filter lowly expressed and too-sparse receptors
+    # Filter lowly expressed receptors
     mean_expr = CITE_DF[receptors].mean(axis=0)
-    nonzero_counts = (CITE_DF[receptors] != 0).sum(axis=0)
-    selected_receptors = mean_expr[
-        (mean_expr >= min_avg_count) & (nonzero_counts >= min_nonzero_cells)
-    ].index.tolist()
+    selected_receptors = mean_expr[mean_expr >= min_avg_count].index.tolist()
     assert len(selected_receptors) > 0, "No receptors pass the expression threshold"
     assert signal == "prototype" or signal in selected_receptors, (
         f"Signal receptor '{signal}' not found in selected receptors after filtering"
@@ -187,7 +183,6 @@ def run_selectivity_scan():
             "annotation_type": annotation_type,
             "sample_size": sample_size,
             "min_expression_threshold": min_avg_count,
-            "min_nonzero_cells": min_nonzero_cells,
             "exclude_unused_cell_types": exclude_cell_types,
             "dim": 2,
             "expr_match": expr_match,
@@ -246,7 +241,6 @@ def run_KL_EMD_scan():
     annotation_type = "CellType2"  # CITE-seq cell type annotation column; e.g. "CellType2" (WNN) or "CellType2_RNA" (transcript-based)
     sample_size = 1000
     min_avg_count = 5  # Expression threshold
-    min_nonzero_cells = 100  # Minimum number of nonzero cells required per receptor, so the non-zero mean divisor isn't estimated from too few samples
     receptors = None  # Receptors to analyze; list or None for all
     cell_types = None  # Cell types to analyze; list or None for all
     targ_cell_types = (
@@ -260,7 +254,7 @@ def run_KL_EMD_scan():
     rand_state = 42  # Random seed for sampling cells from the CITE-seq data
 
     # Distance metric scan parameters
-    off_targ_ratio_threshold = None  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; 1.0 matches strict "higher target than off-target" filtering
+    off_targ_ratio_threshold = 1.0  # Off-target:target mean expression ratio above which a receptor is filtered out, or None for no filtering; the distance metrics are direction-blind, so 1.0 enforces "higher target than off-target"
 
     # Load and define receptor set
     CITE_DF, cite_labels = importCITE(annotation_type)
@@ -268,12 +262,9 @@ def run_KL_EMD_scan():
     if receptors is None:
         receptors = list(epitopes)
 
-    # Filter lowly expressed and too-sparse receptors
+    # Filter lowly expressed receptors
     mean_expr = CITE_DF[receptors].mean(axis=0)
-    nonzero_counts = (CITE_DF[receptors] != 0).sum(axis=0)
-    selected_receptors = mean_expr[
-        (mean_expr >= min_avg_count) & (nonzero_counts >= min_nonzero_cells)
-    ].index.tolist()
+    selected_receptors = mean_expr[mean_expr >= min_avg_count].index.tolist()
     assert len(selected_receptors) > 0, "No receptors pass the expression threshold"
     epitopes_df = CITE_DF[selected_receptors].copy()
     epitopes_df["Cell Type"] = cite_labels
@@ -345,7 +336,6 @@ def run_KL_EMD_scan():
             "annotation_type": annotation_type,
             "sample_size": sample_size,
             "min_expression_threshold": min_avg_count,
-            "min_nonzero_cells": min_nonzero_cells,
             "exclude_unused_cell_types": exclude_cell_types,
             "dim": 2,
             "expr_match": expr_match,
@@ -521,8 +511,6 @@ def filter_scan_by_target_expr():
     sample_size = scan_params["general"]["sample_size"]
     targ_cell_types = scan_params["target_cell_types"]
     min_avg_count = scan_params["general"]["min_expression_threshold"]
-    # Older YAMLs predate this key; those scans used no nonzero-count filtering.
-    min_nonzero_cells = scan_params["general"].get("min_nonzero_cells", 0)
 
     scan_data = pd.read_csv(results_path)
 
@@ -540,10 +528,7 @@ def filter_scan_by_target_expr():
     CITE_DF, cite_labels = importCITE(annotation_type)
     cite_receptors = list(CITE_DF.columns)
     mean_expr = CITE_DF[cite_receptors].mean(axis=0)
-    nonzero_counts = (CITE_DF[cite_receptors] != 0).sum(axis=0)
-    cite_receptors = mean_expr[
-        (mean_expr >= min_avg_count) & (nonzero_counts >= min_nonzero_cells)
-    ].index.tolist()
+    cite_receptors = mean_expr[mean_expr >= min_avg_count].index.tolist()
 
     epitopes_df = CITE_DF[cite_receptors].copy()
     epitopes_df["Cell Type"] = cite_labels

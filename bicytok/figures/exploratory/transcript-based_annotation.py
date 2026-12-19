@@ -466,8 +466,10 @@ def annotation_inputs(
         "n_genes": adata.obs["n_genes"].to_numpy(),
         "total_counts": adata.obs["total_counts"].to_numpy(),
     }
+    # Unfiltered: these labels are attached by row position to every scRNA-seq cell
     reference = {
-        f"pre_annotated_level{i}": importCITE(f"CellType{i}")[1] for i in (1, 2)
+        f"pre_annotated_level{i}": importCITE(f"CellType{i}", filter_cells=False)[1]
+        for i in (1, 2)
     }
 
     adata = normalize_and_log(adata)
