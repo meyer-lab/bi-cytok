@@ -22,12 +22,11 @@ Single-cell CITE-seq surface-marker (antibody-derived) counts.
 - **Filtered on load:** `importCITE` drops the four isotype control columns
   (`Rag-IgG2c`, `Rat-IgG1-1`, `Rat-IgG1-2`, `Rat-IgG2b`), leaving 224 markers. These
   antibodies target non-human immunoglobulin, so they measure non-specific binding
-  rather than an antigen. Pass `filter_isotypes=False` to keep them, e.g. for
-  background noise estimation.
+  rather than an antigen.
 - **Row alignment:** row `i` of the file corresponds to the same cell as row `i` in
   `CITE_cell_type_annotations.parquet` and `RNAseqSurface.parquet`. `importCITE`
-  drops rows by default (see below), so pass `filter_cells=False` when positions must
-  line up with `importRNACITE()`.
+  drops doublet rows (see below), so read the parquet directly when row positions
+  must line up with `importRNACITE()`.
 - **Source / citation:** Hao et al., Cell 2021,
   GSE164378, GSM5008738,	"PBMC CITE-seq ADT_3P", DOI: 10.1016/j.cell.2021.04.048
 
@@ -56,12 +55,12 @@ Cell type labels for the CITE-seq cells, one column per annotation scheme.
   (e.g. `Treg`, `CD14 Mono`, `NK_CD56bright`).
 - **Loaded by:** `importCITE(annotation="CellType2")` (returns the requested column,
   renamed to `"Cell Type"`).
-- **Filtered on load:** `importCITE` drops the 3,442 cells whose `CellType1` is
-  `other`, leaving 158,322 cells across 26 `CellType2` labels. That group is exactly
-  `Platelet` (2,293), `Doublet` (605), `HSPC` (329), `ILC` (132) and `Eryth` (83) —
-  doublets plus populations that are not reliably captured in PBMC samples. Their
-  abundances here do not reflect true blood composition, which selectivity
-  predictions depend on. Pass `filter_cells=False` to keep them.
+- **Filtered on load:** `importCITE` drops the 605 cells labelled `Doublet`, leaving
+  161,159 cells across 30 `CellType2` labels. Doublets are only labelled under
+  `CellType2`, so they are identified from that column whichever annotation is
+  requested. Every other population is kept, including the rest of the `CellType1`
+  `other` group (`Platelet`, `HSPC`, `ILC`, `Eryth`), so that downstream steps see an
+  unbiased cell population.
 - **Row alignment:** row `i` of the file corresponds to the same cell as row `i` in
    `CITEdata_SurfMarkers.parquet` and `RNAseqSurface.parquet`.
 - **Source / citation:** WNN-based annotations generated and extracted from Hao et al.,

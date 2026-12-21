@@ -7,24 +7,20 @@ import pandas as pd
 
 path_here = Path(__file__).parent.parent
 
-# Hao et al.'s CellType1 group holding doublets plus populations that are not
-# reliably captured in PBMC samples: Platelet, Doublet, HSPC, ILC and Eryth.
-# Their abundances do not reflect true blood composition, which selectivity
-# predictions depend on, so whole cells in this group are dropped.
-EXCLUDED_CELL_GROUP = "other"
+# Doublets are only labelled under CellType2, so they are always identified from
+# that column whichever annotation scheme is requested.
+DOUBLET_ANNOTATION = "CellType2"
+DOUBLET_LABEL = "Doublet"
 
 # Isotype control antibodies in the CITE-seq panel. They target non-human
 # immunoglobulin and so measure non-specific binding rather than an antigen.
 ISOTYPE_CONTROLS = ["Rag-IgG2c", "Rat-IgG1-1", "Rat-IgG1-2", "Rat-IgG2b"]
 
 
-def importCITE(
-    annotation: str = "CellType2",
-    filter_cells: bool = True,
-    filter_isotypes: bool = True,
-):
+def importCITE(annotation: str = "CellType2"):
     """
-    Loads CITE-seq surface marker counts and the matching cell type annotations.
+    Loads CITE-seq surface marker counts and the matching cell type annotations,
+    dropping doublet cells and isotype control markers.
     See data/README.md for details on the source and meaning of the data.
 
     Args:
@@ -32,11 +28,6 @@ def importCITE(
             "CellType1", "CellType2", "CellType3" (weighted nearest neighbor
             annotations) or "CellType1_RNA", "CellType2_RNA" (transcript-based
             annotations).
-        filter_cells: if True, drop cells in the EXCLUDED_CELL_GROUP CellType1
-            group. Set False only when row positions must stay aligned with the
-            other full-length per-cell data files (see data/README.md).
-        filter_isotypes: if True, drop the ISOTYPE_CONTROLS columns. Set False to
-            keep them for background noise estimation.
     Returns:
         CITEmarkerDF: DataFrame of surface marker counts with receptors as columns.
         cell_types: Series of cell type labels named "Cell Type", aligned by row
@@ -50,16 +41,11 @@ def importCITE(
         f"available annotations: {list(annotDF.columns)}"
     )
 
-    CITEmarkerDF = CITEmarkerDF.drop(columns="Cell")
-    if filter_isotypes:
-        CITEmarkerDF = CITEmarkerDF.drop(columns=ISOTYPE_CONTROLS)
+    CITEmarkerDF = CITEmarkerDF.drop(columns=["Cell", *ISOTYPE_CONTROLS])
 
-    if filter_cells:
-        retained = np.flatnonzero(
-            (annotDF["CellType1"] != EXCLUDED_CELL_GROUP).to_numpy()
-        )
-        CITEmarkerDF = CITEmarkerDF.iloc[retained].reset_index(drop=True)
-        annotDF = annotDF.iloc[retained].reset_index(drop=True)
+    retained = np.flatnonzero((annotDF[DOUBLET_ANNOTATION] != DOUBLET_LABEL).to_numpy())
+    CITEmarkerDF = CITEmarkerDF.iloc[retained].reset_index(drop=True)
+    annotDF = annotDF.iloc[retained].reset_index(drop=True)
 
     cell_types = annotDF[annotation].rename("Cell Type")
     return CITEmarkerDF, cell_types
