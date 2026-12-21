@@ -465,8 +465,7 @@ def annotation_inputs(
         "n_genes": adata.obs["n_genes"].to_numpy(),
         "total_counts": adata.obs["total_counts"].to_numpy(),
     }
-    # Read directly rather than through importCITE, which drops doublets; these
-    # labels are attached by row position to every scRNA-seq cell
+    # Read directly rather than through importCITE, which drops doublets
     annot_df = pd.read_parquet(ANNOT_PATH)
     reference = {f"pre_annotated_level{i}": annot_df[f"CellType{i}"] for i in (1, 2)}
 

@@ -7,21 +7,17 @@ import pandas as pd
 
 path_here = Path(__file__).parent.parent
 
-# Doublets are only labelled under CellType2, so they are always identified from
-# that column whichever annotation scheme is requested.
+# Doublets to be dropped, identified by Hao et al.
 DOUBLET_ANNOTATION = "CellType2"
 DOUBLET_LABEL = "Doublet"
 
-# Isotype control antibodies in the CITE-seq panel. They target non-human
-# immunoglobulin and so measure non-specific binding rather than an antigen.
+# Isotype control antibodies to be dropped
 ISOTYPE_CONTROLS = ["Rag-IgG2c", "Rat-IgG1-1", "Rat-IgG1-2", "Rat-IgG2b"]
 
 
 def importCITE(annotation: str = "CellType2"):
     """
-    Loads CITE-seq surface marker counts and the matching cell type annotations,
-    dropping doublet cells and isotype control markers.
-    See data/README.md for details on the source and meaning of the data.
+    Loads CITE-seq surface marker counts and the matching cell type annotations. Drops technical doublets and isotype control markers. See data/README.md for details on the source and meaning of the data.
 
     Args:
         annotation: name of the cell type annotation column to return. One of
