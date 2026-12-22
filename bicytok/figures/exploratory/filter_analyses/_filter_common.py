@@ -37,7 +37,8 @@ ANNOTATION_LABELS = {
 @common.cache
 def adt_stats(cell_categorization: str = data.CELL_CATEGORIZATION) -> pd.DataFrame:
     """Per-ADT summary over all cells: mean count, fraction of cells with a
-    non-zero count, and the cell type holding the highest within-type mean."""
+    non-zero count, the highest count on any single cell, and the cell type
+    holding the highest within-type mean."""
     cells = cite(cell_categorization)
     counts = cells.drop(columns="Cell Type")
     per_type = counts.groupby(cells["Cell Type"].to_numpy()).mean()
@@ -45,6 +46,7 @@ def adt_stats(cell_categorization: str = data.CELL_CATEGORIZATION) -> pd.DataFra
         {
             "mean": counts.mean(),
             "detected": (counts > 0).mean(),
+            "max_count": counts.max(),
             "top_cell_type": per_type.idxmax(),
             "top_cell_type_mean": per_type.max(),
         }

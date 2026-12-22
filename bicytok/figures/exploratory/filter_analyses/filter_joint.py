@@ -1,16 +1,21 @@
-"""A joint filter: overall mean count together with the best cell type's mean.
+"""A joint filter: overall mean count together with the highest single-cell count.
 
 The overall mean alone cannot tell an ADT that is absent everywhere from one
-that is abundant on a population too small to move the average. Requiring both
-a mean and a high within-cell-type mean separates them, and lets the mean
+that is abundant on a population too small to move the average. Requiring that
+some cell reach a given count as well separates them, and lets the mean
 requirement be relaxed without readmitting flat, background-like ADTs.
+
+The second criterion is the maximum over cells, an extreme order statistic over
+roughly 160,000 of them: one aggregate, doublet or stuck bead sets it, and no
+amount of data makes it more stable. Read the sweep with that in mind.
 
 Figures:
 - `joint`: ADTs retained over a sweep of both thresholds, beside the per-cell
   count distributions of representative ADTs from each quadrant the proposed
   operating point cuts the ADTs into. An ADT passes exactly those threshold
   pairs below and to the left of where it sits, so the heatmap is the survival
-  function of the points drawn on it.
+  function of the points drawn on it. Each distribution's own maximum is the
+  right edge of its histogram.
 """
 
 import numpy as np
@@ -20,11 +25,11 @@ from ... import common, style
 from . import _filter_common as fc
 
 NUM_REPRESENTATIVES = 5  # ADTs shown per quadrant
-PROPOSED_MAX_MEAN = (
-    10.0  # the best cell type's mean required alongside the overall mean
-)
+# The single-cell count required alongside the overall mean. All but one ADT
+# reach 10, so this criterion only decides anything in the hundreds.
+PROPOSED_MAX_COUNT = 200.0
 MEAN_SWEEP = np.logspace(-1, 2, 80)  # overall mean thresholds
-MAX_SWEEP = np.logspace(0, 3, 80)  # best cell-type mean thresholds
+MAX_SWEEP = np.logspace(1, 4, 80)  # highest single-cell count thresholds
 CONTOUR_LEVELS = [25, 50, 75, 100, 125, 150, 175, 200]
 # Neutral and pale, so that the quadrant colors of the points stay legible
 RETENTION_CMAP = "Greys"
@@ -46,7 +51,7 @@ HEATMAP_COLUMNS = 3  # mosaic columns the heatmap spans
 def makeFigure():
     stats = fc.adt_stats()
     mean_threshold = fc.DEFAULT_MIN_MEAN
-    members = quadrant_members(stats, mean_threshold, PROPOSED_MAX_MEAN)
+    members = quadrant_members(stats, mean_threshold, PROPOSED_MAX_COUNT)
     colors = style.categorical_colors(len(QUADRANTS))
 
     hist_names = [
@@ -87,7 +92,7 @@ def makeFigure():
 def quadrant_members(stats, mean_threshold: float, max_threshold: float) -> dict:
     """The ADTs falling in each quadrant of the two thresholds."""
     passes_mean = stats["mean"] >= mean_threshold
-    passes_max = stats["top_cell_type_mean"] >= max_threshold
+    passes_max = stats["max_count"] >= max_threshold
     return {
         label: stats.index[(passes_mean == on_mean) & (passes_max == on_max)]
         for label, on_mean, on_max in QUADRANTS
@@ -98,7 +103,7 @@ def retention_heatmap(ax, fig, stats, members, colors, mean_threshold: float) ->
     """ADTs kept over a sweep of both thresholds, with the ADTs themselves
     drawn on it in the color of the distribution panels taken from them."""
     means = stats["mean"].to_numpy()
-    maxes = stats["top_cell_type_mean"].to_numpy()
+    maxes = stats["max_count"].to_numpy()
     retained = np.array(
         [[((means >= m) & (maxes >= x)).sum() for m in MEAN_SWEEP] for x in MAX_SWEEP]
     )
@@ -122,7 +127,7 @@ def retention_heatmap(ax, fig, stats, members, colors, mean_threshold: float) ->
     for (label, _, _), color in zip(QUADRANTS, colors, strict=True):
         ax.scatter(
             stats.loc[members[label], "mean"],
-            stats.loc[members[label], "top_cell_type_mean"],
+            stats.loc[members[label], "max_count"],
             s=style.POINT_SIZE_BACKGROUND,
             color=color,
             edgecolors="white",
@@ -132,7 +137,7 @@ def retention_heatmap(ax, fig, stats, members, colors, mean_threshold: float) ->
         mean_threshold, color=fc.THRESHOLD_LINE_COLOR, ls=":", lw=style.LINE_WIDTH
     )
     ax.axhline(
-        PROPOSED_MAX_MEAN, color=fc.THRESHOLD_LINE_COLOR, ls=":", lw=style.LINE_WIDTH
+        PROPOSED_MAX_COUNT, color=fc.THRESHOLD_LINE_COLOR, ls=":", lw=style.LINE_WIDTH
     )
     ax.set_xscale("log")
     ax.set_yscale("log")
@@ -140,20 +145,20 @@ def retention_heatmap(ax, fig, stats, members, colors, mean_threshold: float) ->
     ax.set_ylim(MAX_SWEEP[0], MAX_SWEEP[-1])
     ax.grid(False)
     ax.set_xlabel("Overall mean (threshold, and each ADT's value)")
-    ax.set_ylabel("Best cell type's mean (threshold, and each ADT's value)")
+    ax.set_ylabel("Highest single-cell count (threshold, and each ADT's value)")
     fig.colorbar(mesh, ax=ax, label="ADTs retained", fraction=0.05)
     for i, mean_at in enumerate((mean_threshold, RELAXED_MIN_MEAN)):
-        kept = ((means >= mean_at) & (maxes >= PROPOSED_MAX_MEAN)).sum()
+        kept = ((means >= mean_at) & (maxes >= PROPOSED_MAX_COUNT)).sum()
         ax.plot(
             mean_at,
-            PROPOSED_MAX_MEAN,
+            PROPOSED_MAX_COUNT,
             OPERATING_MARKER,
             color=fc.THRESHOLD_LINE_COLOR,
             markersize=style.MARKER_SIZE_LINE,
         )
         ax.annotate(
-            f"({mean_at:g}, {PROPOSED_MAX_MEAN:g}): {kept}",
-            (mean_at, PROPOSED_MAX_MEAN),
+            f"({mean_at:g}, {PROPOSED_MAX_COUNT:g}): {kept}",
+            (mean_at, PROPOSED_MAX_COUNT),
             textcoords="offset points",
             xytext=(4, -10 - i * 9),
             fontsize=style.FONT_SIZE_ANNOT,
