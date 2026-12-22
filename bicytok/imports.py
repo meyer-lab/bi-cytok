@@ -248,25 +248,37 @@ def sample_receptor_abundances(
 
 def filter_receptor_abundances(
     abundance_df: pd.DataFrame,
-    targ_cell_type: str,
-    min_mean_abundance: float = 5.0,
-    whitelist: list[str] = None,
-    blacklist: list[str] = None,
+    targ_cell_type: str | None = None,
+    min_mean_abundance: float | None = 5.0,
+    off_targ_ratio_threshold: float | None = 1.0,
+    whitelist: list[str] | None = None,
+    blacklist: list[str] | None = None,
 ) -> pd.DataFrame:
     """
     Filters receptor abundances by removing biologically irrelevant receptors.
-        Biologically relevant receptors are defined as those with large mean
-        abundance (can't target a receptor with low overall expression) and those that
-        have higher expression in target cells compared to other cell types.
-        Whitelisted receptors are always included and blacklisted receptors excluded.
+        Biologically relevant receptors are defined as those with sufficient mean
+        abundance (can't target a receptor with low overall expression) and those
+        that have higher mean expression in target than off-target cells. Whitelisted
+        receptors are always included and blacklisted receptors are always excluded.
+        Preserves input column order.
+
+        Intended to be applied immediately after importing raw ADT counts (before
+        subsampling or expression matching).
     Args:
-        abundance_df: DataFrame containing receptor abundances for filtering
-        targ_cell_type: The cell type to determine biologically relevant receptors
-        min_mean_abundance: Minimum mean abundance threshold for receptors
-        whitelist: List of receptors to include regardless of filtering criteria
-        blacklist: List of receptors to exclude regardless of filtering criteria
+        abundance_df: DataFrame containing raw receptor abundances and a
+            "Cell Type" column.
+        targ_cell_type: Cell type used for the off-target:target ratio filter.
+            Required when `off_targ_ratio_threshold` is not None.
+        min_mean_abundance: Minimum mean abundance threshold (`mean >= threshold`).
+            If None, the mean abundance filter is skipped.
+        off_targ_ratio_threshold: Maximum allowed `mean_off_targ / mean_targ`
+            ratio (`ratio < threshold`). Defaults to 1.0 (strict `mean_targ >
+            mean_off_targ`). If None, the ratio filter is skipped.
+        whitelist: List of receptors to include regardless of filtering criteria.
+        blacklist: List of receptors to exclude regardless of filtering criteria.
     Return:
-        A DataFrame containing filtered receptor abundances
+        A DataFrame containing filtered receptor abundances and the "Cell Type"
+        column, preserving the original receptor column order.
     """
 
     assert "Cell Type" in abundance_df.columns, "Missing cell type annotations"
@@ -287,21 +299,36 @@ def filter_receptor_abundances(
     # Remove blacklisted receptors
     abundance_df = abundance_df.drop(columns=blacklist, errors="ignore")
 
-    # Filter irrelevant receptors based on mean abundance
-    mean_abundances = abundance_df.mean(axis=0)
-    high_mean = list(mean_abundances[mean_abundances > min_mean_abundance].index)
+    passing = set(abundance_df.columns)
 
-    # Filter based on target vs off-target expression
-    mean_targ_abundances = abundance_df[cell_type_df == targ_cell_type].mean(axis=0)
-    mean_off_targ_abundances = abundance_df[cell_type_df != targ_cell_type].mean(axis=0)
-    higher_in_target = list(
-        mean_targ_abundances[mean_targ_abundances > mean_off_targ_abundances].index
-    )
+    # Filter lowly expressed receptors based on overall mean abundance
+    if min_mean_abundance is not None:
+        mean_abundances = abundance_df.mean(axis=0)
+        passing &= set(mean_abundances[mean_abundances >= min_mean_abundance].index)
 
-    # Apply filtering (receptors must pass both filters or be whitelisted)
-    relevant_receptors = list(
-        set(high_mean).intersection(set(higher_in_target)).union(set(whitelist))
-    )
+    # Filter based on off-target:target mean expression ratio
+    if off_targ_ratio_threshold is not None:
+        assert targ_cell_type is not None, (
+            "targ_cell_type must be provided when off_targ_ratio_threshold is not None"
+        )
+        assert targ_cell_type in cell_type_df.values, (
+            f"Target cell type '{targ_cell_type}' not found in data"
+        )
+        targ_mask = cell_type_df == targ_cell_type
+        mean_targ_abundances = abundance_df[targ_mask].mean(axis=0)
+        mean_off_targ_abundances = abundance_df[~targ_mask].mean(axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            off_targ_ratio = np.where(
+                mean_targ_abundances > 0,
+                mean_off_targ_abundances / mean_targ_abundances,
+                np.inf,
+            )
+        passing &= set(abundance_df.columns[off_targ_ratio < off_targ_ratio_threshold])
+
+    # Apply filtering (receptors must pass all active filters or be whitelisted),
+    # preserving original column order.
+    relevant_set = passing.union(whitelist)
+    relevant_receptors = [col for col in abundance_df.columns if col in relevant_set]
     abundance_df = abundance_df[relevant_receptors]
 
     # Re-add the cell type column

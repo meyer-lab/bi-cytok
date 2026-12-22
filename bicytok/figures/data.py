@@ -168,20 +168,23 @@ def sample_filtered(
     whitelist: list[str] | None = None,
     mock_signal: bool = False,
 ) -> tuple[pd.DataFrame, list[str], np.ndarray]:
-    """Sampled cells of `cite` with the receptors passing
-    `filter_receptor_abundances` (plus `whitelist`), those receptors (sorted:
-    the filter returns them in set order), and the target cell mask."""
+    """Receptors of `cite` passing `filter_receptor_abundances` (plus
+    `whitelist`) on the full raw counts, then sampled to `sample_size` cells,
+    returning the sampled DataFrame, sorted receptor names, and target mask."""
     assert targ_cell in set(cite["Cell Type"])
+    cite_whitelist = (
+        [r for r in whitelist if r != "sim_signal"] if whitelist is not None else None
+    )
+    filtered = filter_receptor_abundances(cite, targ_cell, whitelist=cite_whitelist)
     sample = sample_receptor_abundances(
-        CITE_DF=cite,
-        numCells=min(sample_size, cite.shape[0]),
+        CITE_DF=filtered,
+        numCells=min(sample_size, filtered.shape[0]),
         targCellType=targ_cell,
         balance=balance,
         insert_mock_signal_rec=mock_signal,
     )
-    filtered = filter_receptor_abundances(sample, targ_cell, whitelist=whitelist)
-    receptors = sorted(c for c in filtered.columns if c != "Cell Type")
-    return filtered, receptors, (filtered["Cell Type"] == targ_cell).to_numpy()
+    receptors = sorted(c for c in sample.columns if c != "Cell Type")
+    return sample, receptors, (sample["Cell Type"] == targ_cell).to_numpy()
 
 
 def optimal_selectivity(
