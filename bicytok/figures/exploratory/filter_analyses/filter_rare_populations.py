@@ -140,15 +140,8 @@ def best_mean_distribution(ax, stats, per_type, threshold: float) -> None:
     metric a population-aware filter would threshold in place of the overall
     mean, split by what the overall mean does with them now."""
     highest = per_type.max()
-    removed = stats["mean"] < threshold
     bins = np.logspace(np.log10(highest.min()), np.log10(highest.max()), BEST_DIST_BINS)
-    ax.hist(
-        [highest[~removed], highest[removed]],
-        bins=bins,
-        stacked=True,
-        color=[FILTER_COLORS["retained"], FILTER_COLORS["removed"]],
-        label=["Kept by the overall mean", "Removed by the overall mean"],
-    )
+    ax.hist(highest, bins=bins, color=style.COLORS["off_target"])
     ax.set_xscale("log")
     ax.axvline(threshold, color=fc.THRESHOLD_LINE_COLOR, ls=":", lw=style.LINE_WIDTH)
     ax.set_xlabel("Highest mean within any cell type")
@@ -156,9 +149,8 @@ def best_mean_distribution(ax, stats, per_type, threshold: float) -> None:
     ax.set_title(
         f"At {threshold:g} this metric keeps "
         f"{(highest >= threshold).sum()} of {len(highest)}\nADTs, against "
-        f"{(~removed).sum()} on the overall mean"
+        f"{(stats['mean'] >= threshold).sum()} on the overall mean"
     )
-    ax.legend(loc="upper right")
 
 
 def highest_vs_overall(

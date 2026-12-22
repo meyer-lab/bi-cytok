@@ -82,8 +82,10 @@ def band_members(values: pd.Series, lower: float, upper: float) -> pd.Series:
 
 def representatives(values: pd.Series, n: int) -> list[str]:
     """`n` ADTs spanning `values`, evenly spaced in rank so that the extremes
-    of the band are not what gets shown."""
+    of the band are not what gets shown; all of them if there are at most `n`."""
     ranked = values.sort_values().index
+    if len(ranked) <= n:
+        return list(ranked)
     positions = np.linspace(0, len(ranked) - 1, n + 2)[1:-1].round().astype(int)
     return list(dict.fromkeys(ranked[positions]))
 
