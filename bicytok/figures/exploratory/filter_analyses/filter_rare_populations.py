@@ -9,8 +9,9 @@ Figures:
   a cell type would need for the overall mean to reach the threshold, against
   the highest mean any ADT reaches there; each ADT's overall mean against its
   highest mean within a rare cell type and within any cell type; and the Hao
-  annotation markers of the
-  rare cell types against the threshold. "Lost" means an ADT whose mean within
+  annotation markers of the rare cell types against the threshold; and how the
+  ADTs distribute on the highest within-cell-type mean, the metric a
+  population-aware filter would use instead. "Lost" means an ADT whose mean within
   a cell type clears the threshold while its mean over all cells does not.
 
 Hao et al.'s annotation marker table names some cell types ("cDC", "Plasma")
@@ -29,9 +30,9 @@ from . import _filter_common as fc
 RARE_MAX_CELLS = 1000  # a cell type this small or smaller is treated as rare
 FIGURE_HEIGHT = 7.0  # in
 LAYOUT = [
-    ["sizes", "loss"],
-    ["quadrant_rare", "quadrant_any"],
-    ["markers", "markers"],
+    ["sizes", "sizes", "loss", "loss", "best_dist", "best_dist"],
+    ["quadrant_rare"] * 3 + ["quadrant_any"] * 3,
+    ["markers"] * 6,
 ]
 HEIGHT_RATIOS = [1.4, 1.1, 1.0]
 FILTER_COLORS = {  # the shared red/blue, here for removed/retained ADTs
@@ -42,7 +43,8 @@ GLOBAL_MEAN_COLOR = style.COLORS["reference_line"]
 LABEL_EXPAND = (1.8, 2.4)  # adjust_text padding around labels (x, y)
 LABELED_MISSED = 6  # ADTs named in the highest-vs-overall panels
 LABEL_FORCE = (0.6, 0.9)  # adjust_text repulsion between labels (x, y)
-MARKER_PANEL_PAD = 0.9  # x units of room for labels at the edges of panel e
+MARKER_PANEL_PAD = 0.9  # x units of room for labels at the edges of the marker panel
+BEST_DIST_BINS = 30
 
 
 def makeFigure():
@@ -56,6 +58,7 @@ def makeFigure():
     )
     cell_type_sizes(axd["sizes"], sizes, rare)
     exclusive_bound(axd["loss"], stats, per_type, sizes, rare, threshold)
+    best_mean_distribution(axd["best_dist"], stats, per_type, threshold)
     for name, scope, label in (
         ("quadrant_rare", rare, "a rare cell type"),
         ("quadrant_any", per_type.index.tolist(), "any cell type"),
@@ -130,6 +133,32 @@ def exclusive_bound(ax, stats, per_type, sizes, rare, threshold: float) -> None:
     ax.set_xlabel("Cells of the type")
     ax.set_ylabel("Mean ADT count")
     ax.legend(loc="lower left")
+
+
+def best_mean_distribution(ax, stats, per_type, threshold: float) -> None:
+    """How the ADTs distribute on the highest mean within any cell type, the
+    metric a population-aware filter would threshold in place of the overall
+    mean, split by what the overall mean does with them now."""
+    highest = per_type.max()
+    removed = stats["mean"] < threshold
+    bins = np.logspace(np.log10(highest.min()), np.log10(highest.max()), BEST_DIST_BINS)
+    ax.hist(
+        [highest[~removed], highest[removed]],
+        bins=bins,
+        stacked=True,
+        color=[FILTER_COLORS["retained"], FILTER_COLORS["removed"]],
+        label=["Kept by the overall mean", "Removed by the overall mean"],
+    )
+    ax.set_xscale("log")
+    ax.axvline(threshold, color=fc.THRESHOLD_LINE_COLOR, ls=":", lw=style.LINE_WIDTH)
+    ax.set_xlabel("Highest mean within any cell type")
+    ax.set_ylabel("ADTs")
+    ax.set_title(
+        f"At {threshold:g} this metric keeps "
+        f"{(highest >= threshold).sum()} of {len(highest)}\nADTs, against "
+        f"{(~removed).sum()} on the overall mean"
+    )
+    ax.legend(loc="upper right")
 
 
 def highest_vs_overall(

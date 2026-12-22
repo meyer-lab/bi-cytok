@@ -13,13 +13,16 @@ import numpy as np
 from ... import common, style
 from . import _filter_common as fc
 
-NUM_REPRESENTATIVES = 2  # ADTs shown per band
+NUM_REPRESENTATIVES = 5  # ADTs shown per band
 THRESHOLD_SWEEP = np.logspace(-1, 2, 400)  # mean-count thresholds on the curve
 # Band edges as multiples of the current threshold: the filter's decision is
 # only contentious for ADTs within a factor of two of it
 BAND_EDGE_MULTIPLES = [0.0, 0.5, 1.0, 2.0, np.inf]
 BAND_LABELS = ["Well below", "Just below", "Just above", "Well above"]
 FIGURE_HEIGHT = 5.6  # in
+# Wider than a page: the distributions are the point of the figure and need
+# room to be read side by side
+FIGURE_WIDTH = 12.0  # in
 CURVE_COLUMNS = 2  # mosaic columns the curve spans
 
 
@@ -35,7 +38,7 @@ def makeFigure():
         for row in range(len(bands))
     ]
     layout = [["curve"] * CURVE_COLUMNS + names for names in hist_names]
-    fig, axd = common.panel_figure(layout, height=FIGURE_HEIGHT)
+    fig, axd = common.panel_figure(layout, height=FIGURE_HEIGHT, width=FIGURE_WIDTH)
 
     retention_curve(axd["curve"], stats, bands, colors, threshold)
     for (label, lower, upper), names, color in zip(
