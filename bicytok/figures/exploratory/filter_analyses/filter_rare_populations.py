@@ -8,7 +8,8 @@ Figures:
 - `rare_populations`: cell type sizes; the within-type mean an ADT confined to
   a cell type would need for the overall mean to reach the threshold, against
   the highest mean any ADT reaches there; each ADT's overall mean against its
-  highest mean within a rare cell type; and the Hao annotation markers of the
+  highest mean within a rare cell type and within any cell type; and the Hao
+  annotation markers of the
   rare cell types against the threshold. "Lost" means an ADT whose mean within
   a cell type clears the threshold while its mean over all cells does not.
 
@@ -26,19 +27,22 @@ from ... import common, style
 from . import _filter_common as fc
 
 RARE_MAX_CELLS = 1000  # a cell type this small or smaller is treated as rare
-FIGURE_HEIGHT = 6.0  # in
+FIGURE_HEIGHT = 7.0  # in
 LAYOUT = [
-    ["sizes", "loss", "quadrant"],
-    ["markers", "markers", "markers"],
+    ["sizes", "loss"],
+    ["quadrant_rare", "quadrant_any"],
+    ["markers", "markers"],
 ]
-HEIGHT_RATIOS = [1.6, 1.0]
+HEIGHT_RATIOS = [1.4, 1.1, 1.0]
 FILTER_COLORS = {  # the shared red/blue, here for removed/retained ADTs
     "removed": style.COLORS["declined"],
     "retained": style.COLORS["improved"],
 }
 GLOBAL_MEAN_COLOR = style.COLORS["reference_line"]
 LABEL_EXPAND = (1.8, 2.4)  # adjust_text padding around labels (x, y)
-LABELED_MISSED = 6  # ADTs named in the rare-vs-overall panel
+LABELED_MISSED = 6  # ADTs named in the highest-vs-overall panels
+LABEL_FORCE = (0.6, 0.9)  # adjust_text repulsion between labels (x, y)
+MARKER_PANEL_PAD = 0.9  # x units of room for labels at the edges of panel e
 
 
 def makeFigure():
@@ -52,7 +56,12 @@ def makeFigure():
     )
     cell_type_sizes(axd["sizes"], sizes, rare)
     exclusive_bound(axd["loss"], stats, per_type, sizes, rare, threshold)
-    rare_vs_global(axd["quadrant"], stats, per_type, rare, threshold)
+    for name, scope, label in (
+        ("quadrant_rare", rare, "a rare cell type"),
+        ("quadrant_any", per_type.index.tolist(), "any cell type"),
+    ):
+        highest_vs_overall(axd[name], stats, per_type, scope, label, threshold)
+    share_limits(axd["quadrant_rare"], axd["quadrant_any"])
     annotation_markers(axd["markers"], stats, per_type, sizes, rare, threshold)
     common.label_panels(fig, axd)
     return {"rare_populations": fig}
@@ -123,10 +132,12 @@ def exclusive_bound(ax, stats, per_type, sizes, rare, threshold: float) -> None:
     ax.legend(loc="lower left")
 
 
-def rare_vs_global(ax, stats, per_type, rare, threshold: float) -> None:
-    """Each ADT's mean over all cells against its highest mean within a rare
-    cell type: the upper left quadrant is what the filter cannot see."""
-    highest = per_type.loc[rare].max()
+def highest_vs_overall(
+    ax, stats, per_type, cell_types: list[str], scope: str, threshold: float
+) -> None:
+    """Each ADT's mean over all cells against its highest mean within one of
+    `cell_types`: the upper left quadrant is what the filter cannot see."""
+    highest = per_type.loc[cell_types].max()
     removed = stats["mean"] < threshold
     missed = removed & (highest >= threshold)
     ax.scatter(
@@ -144,17 +155,28 @@ def rare_vs_global(ax, stats, per_type, rare, threshold: float) -> None:
         ax.text(
             stats.loc[r, "mean"],
             highest[r],
-            f"{r} ({per_type.loc[rare, r].idxmax()})",
+            f"{r} ({per_type.loc[cell_types, r].idxmax()})",
             fontsize=style.FONT_SIZE_ANNOT,
         )
         for r in labeled
     ]
     settle_labels(ax, texts, stats["mean"].to_numpy(), highest.to_numpy())
     ax.set_xlabel("Mean ADT count over all cells")
-    ax.set_ylabel("Highest mean within a rare cell type")
+    ax.set_ylabel(f"Highest mean within {scope}")
     ax.set_title(
-        f"{missed.sum()} of {removed.sum()} removed ADTs clear the\nthreshold in a rare cell type"
+        f"{missed.sum()} of {removed.sum()} removed ADTs clear "
+        f"the\nthreshold in {scope}"
     )
+
+
+def share_limits(*axes) -> None:
+    """Puts panels on common axis limits so that they can be read against each
+    other."""
+    for get, set_ in (("get_xlim", "set_xlim"), ("get_ylim", "set_ylim")):
+        limits = [getattr(ax, get)() for ax in axes]
+        span = (min(lo for lo, _ in limits), max(hi for _, hi in limits))
+        for ax in axes:
+            getattr(ax, set_)(span)
 
 
 def annotation_markers(ax, stats, per_type, sizes, rare, threshold: float) -> None:
@@ -199,8 +221,9 @@ def annotation_markers(ax, stats, per_type, sizes, rare, threshold: float) -> No
     ax.axhline(threshold, color=fc.THRESHOLD_LINE_COLOR, ls=":", lw=style.LINE_WIDTH)
     ax.set_xticks(range(len(order)))
     ax.set_xticklabels([f"{c}\n({sizes[c]} cells)" for c in order])
+    ax.set_xlim(-MARKER_PANEL_PAD, len(order) - 1 + MARKER_PANEL_PAD)
     ax.set_ylabel("Mean ADT count")
-    ax.legend(handles=marker_handles(threshold), loc="lower left", ncol=2)
+    ax.legend(handles=marker_handles(threshold), loc="lower center", ncol=2)
     texts = [
         ax.text(xi, y, name, fontsize=style.FONT_SIZE_ANNOT)
         for xi, y, name in zip(x, table["within"], table["marker"], strict=True)
@@ -229,6 +252,7 @@ def settle_labels(ax, texts, x, y) -> None:
             "color": GLOBAL_MEAN_COLOR,
         },
         expand=LABEL_EXPAND,
+        force_text=LABEL_FORCE,
         ax=ax,
     )
 
