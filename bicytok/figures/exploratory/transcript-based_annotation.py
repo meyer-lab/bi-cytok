@@ -37,7 +37,6 @@ from ...annotation_funcs import (
     reduce_dims,
     subset_cells,
 )
-from ...imports import importCITE
 from .. import common, style
 
 DATA_PATH = "/home/sama/Hao_et_al_CITE-seq_data/RNA_data"
@@ -466,9 +465,9 @@ def annotation_inputs(
         "n_genes": adata.obs["n_genes"].to_numpy(),
         "total_counts": adata.obs["total_counts"].to_numpy(),
     }
-    reference = {
-        f"pre_annotated_level{i}": importCITE(f"CellType{i}")[1] for i in (1, 2)
-    }
+    # Read directly rather than through importCITE, which drops doublets
+    annot_df = pd.read_parquet(ANNOT_PATH)
+    reference = {f"pre_annotated_level{i}": annot_df[f"CellType{i}"] for i in (1, 2)}
 
     adata = normalize_and_log(adata)
     adata_global = reduce_dims(adata, min_mean, max_mean, min_disp, n_global_pcs)

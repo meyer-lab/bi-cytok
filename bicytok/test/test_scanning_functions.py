@@ -6,10 +6,13 @@ import random
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 import pytest
 
+from ..imports import filter_receptor_abundances
 from ..imports import sample_test_data as sample_data
 from ..scan_runners import (
+    filter_scan_by_target_expr,
     load_KL_EMD_scan_results,
     load_selec_scan_results,
     run_KL_EMD_scan,
@@ -292,3 +295,106 @@ def test_runner_loader_roundtrip(tmp_path):
     np.testing.assert_allclose(
         orig_emd, loaded_emd[np.ix_(rec_map_kl, rec_map_kl, ct_map_kl)], equal_nan=True
     )
+
+
+def test_filter_receptor_abundances():
+    """Test consolidated filter_receptor_abundances across all filter modes."""
+
+    df = pd.DataFrame(
+        {
+            "R_high_targ": [10.0, 10.0, 2.0, 2.0],  # mean=6.0, ratio=0.2
+            "R_exact_min": [6.0, 6.0, 4.0, 4.0],  # mean=5.0, ratio=0.667
+            "R_high_off": [2.0, 2.0, 10.0, 10.0],  # mean=6.0, ratio=5.0
+            "R_zero_targ": [0.0, 0.0, 20.0, 20.0],  # mean=10.0, ratio=inf
+            "R_low_mean": [4.0, 4.0, 0.0, 0.0],  # mean=2.0, ratio=0.0
+            "R_equal": [6.0, 6.0, 6.0, 6.0],  # mean=6.0, ratio=1.0
+            "Cell Type": ["A", "A", "B", "B"],
+        }
+    )
+
+    # Default: min_mean_abundance=5.0 (>=), off_targ_ratio_threshold=1.0 (<)
+    filt = filter_receptor_abundances(df, targ_cell_type="A")
+    assert list(filt.columns) == ["R_high_targ", "R_exact_min", "Cell Type"]
+
+    # Global mean-only filter (off_targ_ratio_threshold=None) preserves column order
+    filt_global = filter_receptor_abundances(
+        df, min_mean_abundance=5.0, off_targ_ratio_threshold=None
+    )
+    assert list(filt_global.columns) == [
+        "R_high_targ",
+        "R_exact_min",
+        "R_high_off",
+        "R_zero_targ",
+        "R_equal",
+        "Cell Type",
+    ]
+
+    # Relaxed ratio threshold includes R_equal (ratio=1.0 < 2.0) but still excludes
+    # R_high_off (ratio=5.0) and R_zero_targ (ratio=inf)
+    filt_relaxed = filter_receptor_abundances(
+        df, targ_cell_type="A", min_mean_abundance=5.0, off_targ_ratio_threshold=2.0
+    )
+    assert list(filt_relaxed.columns) == [
+        "R_high_targ",
+        "R_exact_min",
+        "R_equal",
+        "Cell Type",
+    ]
+
+    # Whitelist and blacklist override criteria and preserve column order
+    filt_wb = filter_receptor_abundances(
+        df,
+        targ_cell_type="A",
+        whitelist=["R_low_mean"],
+        blacklist=["R_exact_min"],
+    )
+    assert list(filt_wb.columns) == ["R_high_targ", "R_low_mean", "Cell Type"]
+
+    # Requiring targ_cell_type when off_targ_ratio_threshold is set
+    with pytest.raises(AssertionError):
+        filter_receptor_abundances(df, targ_cell_type=None, off_targ_ratio_threshold=1.0)
+
+
+def test_scans_with_valid_receptors():
+    """Test that valid_receptors masks excluded receptor indices to NaN."""
+
+    n_cells = 120
+    n_receptors = 3
+    rec_abundances, _, _ = sample_data(n_obs=n_cells, n_var=n_receptors)
+    cell_type_labels = ["A"] * 60 + ["B"] * 60
+    valid_receptors = {"A": [0, 2], "B": [1]}
+
+    kl_res, emd_res = scan_KL_EMD(
+        rec_abundances=rec_abundances,
+        cell_type_labels=cell_type_labels,
+        targ_cell_types=["A", "B"],
+        dim=2,
+        sample_size=60,
+        valid_receptors=valid_receptors,
+    )
+    # Cell type A: only indices {0, 2} populated (lower triangle); index 1 must be NaN
+    assert np.all(np.isnan(kl_res[1, :, 0]))
+    assert np.all(np.isnan(kl_res[:, 1, 0]))
+    assert not np.isnan(kl_res[2, 0, 0])
+    assert not np.isnan(emd_res[2, 0, 0])
+    # Cell type B: only (1, 1) populated
+    assert not np.isnan(kl_res[1, 1, 1])
+    assert np.isnan(kl_res[0, 0, 1])
+
+    selec_res, affs_res, kx_res = scan_selectivity(
+        rec_abundances=rec_abundances,
+        cell_type_labels=cell_type_labels,
+        targ_cell_types=["A", "B"],
+        dim=1,
+        dose=0.1,
+        valencies=np.array([[1, 1]]),
+        sample_size=60,
+        valid_receptors=valid_receptors,
+    )
+    assert np.isnan(selec_res[1, 0])
+    assert np.all(np.isnan(affs_res[1, 0, :]))
+    assert np.isnan(kx_res[1, 0])
+    assert not np.isnan(selec_res[0, 0])
+    assert not np.isnan(selec_res[2, 0])
+    assert not np.isnan(selec_res[1, 1])
+    assert np.isnan(selec_res[0, 1])

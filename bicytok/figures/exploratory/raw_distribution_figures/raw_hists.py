@@ -18,7 +18,6 @@ import seaborn as sns
 from matplotlib import pyplot as plt
 
 from ....distance_metric_funcs import KL_EMD_1D
-from ....imports import filter_receptor_abundances
 from ....selectivity_funcs import optimize_affs
 from ... import common, data, style
 from . import _hist_common as hc
@@ -110,9 +109,10 @@ def makeFigure():
 
 
 def filtered_sample(targ_cell: str, sample_size: int) -> pd.DataFrame:
-    """A sample of cells, with receptors filtered for relevance to `targ_cell`."""
-    sample = data.sample_cells(sample_size, targ_cell)
-    return filter_receptor_abundances(sample, targ_cell)
+    """A sample of cells, with receptors filtered for relevance to `targ_cell`
+    on the full raw ADT counts prior to subsampling."""
+    sample, _, _ = data.sample_filtered(data.cite_cells(), targ_cell, sample_size)
+    return sample
 
 
 @common.cache

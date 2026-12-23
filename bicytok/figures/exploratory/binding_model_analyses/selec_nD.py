@@ -45,8 +45,11 @@ def combination_selectivity(
     sample_size: int = SAMPLE_SIZE,
 ) -> tuple[float, float]:
     """Optimal selectivity of the complex and the seconds its optimization took."""
-    sample = imports.filter_receptor_abundances(
-        data.sample_cells(sample_size, targ_cell, cell_categorization), targ_cell
+    filtered = imports.filter_receptor_abundances(
+        data.cite_cells(cell_categorization), targ_cell, whitelist=receptors
+    )
+    sample = imports.sample_receptor_abundances(
+        filtered, min(sample_size, filtered.shape[0]), targ_cell
     )
     targ_mask = (sample["Cell Type"] == targ_cell).to_numpy()
     start = time.time()

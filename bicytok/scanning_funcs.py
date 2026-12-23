@@ -5,6 +5,7 @@ receptor combinations and target cell types.
 
 import time
 import warnings
+from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
@@ -66,7 +67,7 @@ def scan_KL_EMD(
     targ_cell_types: list[str],
     dim: int,
     sample_size: int = 100,
-    off_targ_ratio_threshold: float | None = None,
+    valid_receptors: dict[str, Sequence[int]] | None = None,
     rand_state: int = 42,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
@@ -81,13 +82,11 @@ def scan_KL_EMD(
         targ_cell_types: list of target cell types to evaluate
         dim: dimensionality of receptor combinations (1, 2, or 3)
         sample_size: target cell count for subsampling
-        off_targ_ratio_threshold: if not None, restrict scan to receptors with
-            mean_off_targ / mean_targ < this value (receptors with mean_targ <= 0
-            always have an undefined/infinite ratio and are excluded). 1.0 reproduces
-            the strict "higher target than off-target expression" filter; higher
-            values relax it to only exclude receptors with a disproportionately high
-            off-target:target ratio. None disables filtering. Filtering is applied per
-            cell type after sampling, so valid receptors may differ across cell types.
+        valid_receptors: optional mapping from target cell type name to a sequence of
+            receptor indices to include in the scan for that cell type. Used when
+            filtering is applied up front on a per-target cell type basis. Combinations
+            involving excluded receptors are left as NaN. If None, all receptors are
+            scanned for every target cell type.
         rand_state: random seed for sampling cells from the CITE-seq data
 
     Outputs:
@@ -99,6 +98,8 @@ def scan_KL_EMD(
     assert all([cell_type in cell_type_labels for cell_type in targ_cell_types])
     assert dim in [1, 2]
     assert rec_abundances.shape[1] >= dim
+    if valid_receptors is not None:
+        assert all(cell_type in valid_receptors for cell_type in targ_cell_types)
 
     # Define array shapes based on analysis dimensionality. Arrays contain one
     #   n-dimensional receptor x receptor hypercube per cell type.
@@ -123,22 +124,15 @@ def scan_KL_EMD(
         targ_mask = sampled_cell_type_labels == cell_type
         off_targ_mask = ~targ_mask
 
-        # Filters out receptors with a disproportionately high off-target:target mean
-        # expression ratio. Off-target-skewed receptors yield high EMD and KL div.,
-        # but are poor selectivity targets.
-        if off_targ_ratio_threshold is not None:
-            mean_targ = sampled_rec_abundances[targ_mask, :].mean(axis=0)
-            mean_off_targ = sampled_rec_abundances[off_targ_mask, :].mean(axis=0)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                off_targ_ratio = np.where(
-                    mean_targ > 0, mean_off_targ / mean_targ, np.inf
-                )
-            valid_indices = np.where(off_targ_ratio < off_targ_ratio_threshold)[0]
+        if valid_receptors is not None:
+            valid_indices = np.asarray(valid_receptors[cell_type], dtype=int)
             filtered_abundances = sampled_rec_abundances[:, valid_indices]
             print(
-                f"Filtered to {len(valid_indices)} / {n_receptors} receptors with "
-                f"off_targ_ratio_threshold={off_targ_ratio_threshold} for {cell_type}."
+                f"Scanning {len(valid_indices)} / {n_receptors} valid receptors "
+                f"for {cell_type}."
             )
+            if len(valid_indices) == 0:
+                continue
         else:
             valid_indices = np.arange(n_receptors)
             filtered_abundances = sampled_rec_abundances
@@ -178,7 +172,7 @@ def scan_selectivity(
     signal_col: int = 0,
     init_method: np.ndarray | str | int = 42,
     asym_targs: bool = False,
-    off_targ_ratio_threshold: float | None = None,
+    valid_receptors: dict[str, Sequence[int]] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Optimize binding selectivity for all receptor combinations across target cell
@@ -204,14 +198,11 @@ def scan_selectivity(
         asym_targs: whether to independently optimize selectivity for (rec1, rec2) and
             (rec2, rec1) when dim=2. Only useful when valencies are asymmetric,
             otherwise (rec1, rec2) and (rec2, rec1) will yield the same selectivity.
-        off_targ_ratio_threshold: if not None, restrict scan to receptors with
-            mean_off_targ / mean_targ < this value (receptors with mean_targ <= 0
-            always have an undefined/infinite ratio and are excluded). 1.0 reproduces
-            the strict "higher target than off-target expression" filter; higher
-            values relax it to only exclude receptors with a disproportionately high
-            off-target:target ratio. None disables filtering. Filtering is applied per
-            cell type after sampling, so valid receptors may differ across cell types.
-            Receptors that fail the filter are left as NaN in the outputs.
+        valid_receptors: optional mapping from target cell type name to a sequence of
+            receptor indices to include in the scan for that cell type. Used when
+            filtering is applied up front on a per-target cell type basis. Combinations
+            involving excluded receptors are left as NaN. If None, all receptors are
+            scanned for every target cell type.
 
     Outputs:
         selec_vals_scan: optimized selectivity values for all receptor combinations
@@ -225,6 +216,8 @@ def scan_selectivity(
     assert rec_abundances.shape[1] >= dim
     assert len(valencies[0]) == dim + 1
     assert 0 <= signal_col < rec_abundances.shape[1]
+    if valid_receptors is not None:
+        assert all(cell_type in valid_receptors for cell_type in targ_cell_types)
 
     if dim == 2 and not asym_targs and np.any(valencies[:, 1] != valencies[:, 2]):
         warnings.warn(
@@ -263,23 +256,11 @@ def scan_selectivity(
         targ_mask = sampled_cell_type_labels == cell_type
         off_targ_mask = ~targ_mask
 
-        # Filters out receptors with a disproportionately high off-target:target mean
-        # expression ratio. Such receptors are poor selectivity targets and are also
-        # disproportionately likely to cause slow/non-converging affinity
-        # optimizations.
-        if off_targ_ratio_threshold is not None:
-            mean_targ = sampled_rec_abundances[targ_mask, :].mean(axis=0)
-            mean_off_targ = sampled_rec_abundances[off_targ_mask, :].mean(axis=0)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                off_targ_ratio = np.where(
-                    mean_targ > 0, mean_off_targ / mean_targ, np.inf
-                )
-            valid_indices = set(
-                np.where(off_targ_ratio < off_targ_ratio_threshold)[0].tolist()
-            )
+        if valid_receptors is not None:
+            valid_indices = set(valid_receptors[cell_type])
             print(
-                f"Filtered to {len(valid_indices)} / {n_receptors} receptors with "
-                f"off_targ_ratio_threshold={off_targ_ratio_threshold} for {cell_type}."
+                f"Scanning {len(valid_indices)} / {n_receptors} valid receptors "
+                f"for {cell_type}."
             )
         else:
             valid_indices = None
@@ -289,7 +270,7 @@ def scan_selectivity(
 
         if dim == 1:
             for j in range(sampled_rec_abundances.shape[1]):
-                if off_targ_ratio_threshold is not None and j not in valid_indices:
+                if valid_indices is not None and j not in valid_indices:
                     continue
 
                 rec_abun_pruned = np.reshape(sampled_rec_abundances[:, j], (-1, 1))
@@ -336,7 +317,7 @@ def scan_selectivity(
                         )
                     time_init = time.time()
 
-                if off_targ_ratio_threshold is not None and (
+                if valid_indices is not None and (
                     rec1_ind not in valid_indices or rec2_ind not in valid_indices
                 ):
                     continue

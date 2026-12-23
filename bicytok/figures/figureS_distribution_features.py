@@ -150,21 +150,23 @@ def distribution_features(
     epitopes_df = cite.assign(**{"Cell Type": cell_types})
     frames = []
     for targ_cell in targ_cell_types or sorted(cell_types.unique()):
+        filtered_df = filter_receptor_abundances(
+            epitopes_df,
+            targ_cell,
+            min_mean_abundance=min_mean_abundance,
+            whitelist=[signal] if signal != "sim_signal" else None,
+        )
         sample_df = sample_receptor_abundances(
-            CITE_DF=epitopes_df,
-            numCells=min(sample_size, epitopes_df.shape[0]),
+            CITE_DF=filtered_df,
+            numCells=min(sample_size, filtered_df.shape[0]),
             targCellType=targ_cell,
             balance=True,
-            insert_mock_signal_rec=True,
+            insert_mock_signal_rec=(signal == "sim_signal"),
         )
-        sample_df = filter_receptor_abundances(sample_df, targ_cell, whitelist=[signal])
         on_targ = (sample_df["Cell Type"] == targ_cell).to_numpy()
         df_targ, df_off = sample_df[on_targ], sample_df[~on_targ]
         receptors = [
-            r
-            for r in sample_df.columns[:-1]
-            if sample_df[r].mean() > min_mean_abundance
-            and sample_df[r].mean() > df_off[r].mean()
+            r for r in sample_df.columns if r not in ("Cell Type", "sim_signal")
         ]
         records = []
         for receptor in receptors:
