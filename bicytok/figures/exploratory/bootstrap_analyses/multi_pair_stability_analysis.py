@@ -5,6 +5,9 @@ to a random subset of target cell types and target-enriched receptor pairs,
 evaluating the stability of KL divergence, EMD, and binding-model selectivity
 across cell sample sizes, while tracking per-metric runtimes and system usage.
 
+CPU distance metrics (KL divergence and EMD) are parallelized across a spawned
+multiprocessing pool and overlapped with GPU binding-model optimization on JAX.
+
 Figures:
 - `relative_variability`: bootstrap coefficient of variation (CV) across all
   sampled (cell type, receptor pair) combinations vs sample size.
@@ -25,10 +28,13 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import multiprocessing as mp
 import os
 import subprocess
 import threading
 import time
+import warnings
+from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
 from pathlib import Path
 
@@ -44,15 +50,15 @@ from ....imports import (
     match_receptor_abundances,
     sample_prototype_signal_receptor,
 )
-from ....selectivity_funcs import optimize_affs
 from ... import common, style
 
-# Default exploratory configuration (matches scan_runners.py & figure2.py conventions)
+# Full exploratory stability analysis configuration (fits <6h on Aretha)
 CELL_CATEGORIZATION = "CellType2"
 SAMPLE_SIZES = (50, 100, 500, 1000, 5000)
-N_CELL_TYPES = 5
-N_PAIRS_PER_CELL_TYPE = 10
-RESAMPLES = 15
+N_CELL_TYPES = 16
+N_PAIRS_PER_CELL_TYPE = 120
+RESAMPLES = 50
+N_EMD_WORKERS = 24
 MIN_AVG_COUNT = 5.0
 OFF_TARG_RATIO_THRESHOLD = 1.0
 EXPR_MATCH = "non-zero mean"
@@ -71,10 +77,53 @@ METRICS = (
 SIX_HOURS_S = 6 * 3600
 
 
+def _init_emd_worker() -> None:
+    """Keep each CPU worker single-threaded in BLAS/OpenMP to avoid oversubscription."""
+    for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[var] = "1"
+
+
+def _kl_emd_pair_worker(
+    samples_2d: np.ndarray,
+    n_targ: int,
+) -> list[tuple[float, float, float, bool, int]]:
+    """Compute 2D KL divergence and EMD for all resamples of one receptor pair.
+
+    Runs in a spawned CPU worker process without importing JAX/CUDA.
+    `samples_2d` has shape `(resamples, n_targ + n_off, 2)`.
+    Returns list of `(kl_val, emd_val, elapsed_s, ok, n_max_iter_warnings)`.
+    """
+    n_total = samples_2d.shape[1]
+    targ_mask = np.zeros(n_total, dtype=bool)
+    targ_mask[:n_targ] = True
+    off_mask = ~targ_mask
+
+    results: list[tuple[float, float, float, bool, int]] = []
+    for r_idx in range(samples_2d.shape[0]):
+        t0 = time.perf_counter()
+        n_warn = 0
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", UserWarning)
+                kl_mat, emd_mat = KL_EMD_2D(
+                    samples_2d[r_idx], targ_mask, off_mask, calc_1D=False
+                )
+                n_warn = sum(
+                    1 for w in caught if "numItermax" in str(w.message)
+                )
+            kl_val = float(kl_mat[1, 0])
+            emd_val = float(emd_mat[1, 0])
+            ok = bool(np.isfinite(kl_val) and np.isfinite(emd_val))
+        except Exception:
+            kl_val, emd_val, ok = np.nan, np.nan, False
+        results.append((kl_val, emd_val, time.perf_counter() - t0, ok, n_warn))
+    return results
+
+
 class SystemMonitor:
     """Background monitor sampling CPU/RAM usage by user and GPU load."""
 
-    def __init__(self, interval_s: float = 5.0):
+    def __init__(self, interval_s: float = 10.0):
         self.interval_s = interval_s
         self.self_user = getpass.getuser()
         self.records: list[dict] = []
@@ -244,6 +293,7 @@ def bootstrap_multi_pair_metrics(
     n_cell_types: int = N_CELL_TYPES,
     n_pairs_per_cell_type: int = N_PAIRS_PER_CELL_TYPE,
     resamples: int = RESAMPLES,
+    n_emd_workers: int = N_EMD_WORKERS,
     min_avg_count: float = MIN_AVG_COUNT,
     off_targ_ratio_threshold: float | None = OFF_TARG_RATIO_THRESHOLD,
     expr_match: str | None = EXPR_MATCH,
@@ -261,7 +311,14 @@ def bootstrap_multi_pair_metrics(
     Matches Figure 2's bootstrap sampling (half target, half off-target with
     replacement, capped at available cells) and scan_runners.py's preprocessing
     (prototype signal receptor and non-zero mean expression matching).
+
+    CPU distance metrics (`KL_EMD_2D`) are dispatched across `n_emd_workers`
+    spawned CPU processes and overlapped with GPU `optimize_affs` in the main
+    process.
     """
+    # Lazy import so spawned CPU workers never import JAX or initialize CUDA
+    from ....selectivity_funcs import optimize_affs
+
     cite, cell_types = importCITE(cell_categorization)
     ct_pairs = select_cell_types_and_pairs(
         cite,
@@ -294,106 +351,165 @@ def bootstrap_multi_pair_metrics(
     combo_idx = 0
     wall_start = time.perf_counter()
 
-    for ct, pairs in ct_pairs.items():
-        is_targ = (cell_types == ct).to_numpy()
-        targ_indices = np.flatnonzero(is_targ)
-        off_indices = np.flatnonzero(~is_targ)
-        n_avail_targ = len(targ_indices)
-        n_avail_off = len(off_indices)
+    spawn_ctx = mp.get_context("spawn")
+    with ProcessPoolExecutor(
+        max_workers=n_emd_workers,
+        mp_context=spawn_ctx,
+        initializer=_init_emd_worker,
+    ) as pool:
+        for ct, pairs in ct_pairs.items():
+            is_targ = (cell_types == ct).to_numpy()
+            targ_indices = np.flatnonzero(is_targ)
+            off_indices = np.flatnonzero(~is_targ)
+            n_avail_targ = len(targ_indices)
+            n_avail_off = len(off_indices)
 
-        for sample_size in sample_sizes:
-            n_targ = min(sample_size // 2, n_avail_targ)
-            n_off = min(sample_size - sample_size // 2, n_avail_off)
-            shape_key = (n_targ, n_off)
+            for sample_size in sample_sizes:
+                block_start = time.perf_counter()
+                n_targ = min(sample_size // 2, n_avail_targ)
+                n_off = min(sample_size - sample_size // 2, n_avail_off)
+                shape_key = (n_targ, n_off)
 
-            # Draw one set of bootstrap index resamples per (cell_type, sample_size)
-            # and evaluate all selected pairs on those same resamples so rank
-            # stability within each resample is directly measurable.
-            boot_indices = [
-                (
-                    rng.choice(targ_indices, size=n_targ, replace=True),
-                    rng.choice(off_indices, size=n_off, replace=True),
-                )
-                for _ in range(resamples)
-            ]
-            targ_mask = np.zeros(n_targ + n_off, dtype=bool)
-            targ_mask[:n_targ] = True
-
-            for rec1, rec2 in pairs:
-                combo_idx += 1
-                pair_label = f"{rec1} + {rec2}"
-                cols = [0, rec_to_col[rec1], rec_to_col[rec2]]
-                pair_mat = matched_matrix[:, cols]
-
-                for r_idx, (t_idx, o_idx) in enumerate(boot_indices):
-                    idx = np.concatenate([t_idx, o_idx])
-                    sample_recs = pair_mat[idx]
-
-                    t0 = time.perf_counter()
-                    try:
-                        kl_mat, emd_mat = KL_EMD_2D(
-                            sample_recs[:, 1:], targ_mask, ~targ_mask, calc_1D=False
+                # Draw one set of bootstrap index resamples per (cell_type, sample_size)
+                # so rank stability within each resample is directly measurable.
+                boot_idx = np.stack(
+                    [
+                        np.concatenate(
+                            [
+                                rng.choice(targ_indices, size=n_targ, replace=True),
+                                rng.choice(off_indices, size=n_off, replace=True),
+                            ]
                         )
-                        kl_val = float(kl_mat[1, 0])
-                        emd_val = float(emd_mat[1, 0])
-                        dist_ok = np.isfinite(kl_val) and np.isfinite(emd_val)
-                    except Exception:
-                        kl_val, emd_val, dist_ok = np.nan, np.nan, False
-                    dist_time = time.perf_counter() - t0
+                        for _ in range(resamples)
+                    ],
+                    axis=0,
+                )  # shape: (resamples, n_targ + n_off)
 
-                    is_compile = shape_key not in compiled_shapes
-                    t0 = time.perf_counter()
-                    try:
-                        opt_selec, opt_affs, opt_kx = optimize_affs(
-                            targRecs=sample_recs[targ_mask],
-                            offTargRecs=sample_recs[~targ_mask],
-                            dose=dose,
-                            valencies=val_arr,
-                            init_vals=init_arr,
-                        )
-                        selec_val = float(1.0 / opt_selec)
-                        aff1, aff2, aff3 = (float(a) for a in opt_affs)
-                        kx_val = float(opt_kx)
-                        model_ok = np.isfinite(selec_val)
-                    except Exception:
-                        selec_val = np.nan
-                        aff1 = aff2 = aff3 = kx_val = np.nan
-                        model_ok = False
-                    model_time = time.perf_counter() - t0
-                    if is_compile:
-                        compiled_shapes.add(shape_key)
-
-                    rows.append(
-                        {
-                            "cell_type": ct,
-                            "n_avail_targ": n_avail_targ,
-                            "pair": pair_label,
-                            "rec1": rec1,
-                            "rec2": rec2,
-                            "sample_size": sample_size,
-                            "n_targ": n_targ,
-                            "n_off": n_off,
-                            "resample": r_idx,
-                            "KL_div": kl_val,
-                            "EMD": emd_val,
-                            "selectivity": selec_val,
-                            "aff1": aff1,
-                            "aff2": aff2,
-                            "aff3": aff3,
-                            "kx_star": kx_val,
-                            "distance_metric_time": dist_time,
-                            "model_time": model_time,
-                            "is_jit_compile": is_compile,
-                            "dist_ok": dist_ok,
-                            "model_ok": model_ok,
-                        }
+                # Submit all pairs' CPU KL/EMD work first so it overlaps with GPU work
+                emd_futures = []
+                for rec1, rec2 in pairs:
+                    c1, c2 = rec_to_col[rec1], rec_to_col[rec2]
+                    samples_2d = matched_matrix[boot_idx][:, :, [c1, c2]]
+                    emd_futures.append(
+                        pool.submit(_kl_emd_pair_worker, samples_2d, n_targ)
                     )
 
-            elapsed = time.perf_counter() - wall_start
-            print(
-                f"[{ct} | n={sample_size:4d} (n_t={n_targ:4d}, n_o={n_off:4d})] "
-                f"{combo_idx}/{total_combos} combos done ({elapsed:.1f}s elapsed)"
-            )
+                # Run GPU selectivity optimizations in main process while CPU pool works
+                gpu_results: list[
+                    list[tuple[float, float, float, float, float, float, bool, bool]]
+                ] = []
+                sig_samples = matched_matrix[boot_idx, 0]
+                for rec1, rec2 in pairs:
+                    c1, c2 = rec_to_col[rec1], rec_to_col[rec2]
+                    rec1_samples = matched_matrix[boot_idx, c1]
+                    rec2_samples = matched_matrix[boot_idx, c2]
+                    pair_gpu = []
+                    for r_idx in range(resamples):
+                        sample_recs = np.column_stack(
+                            [
+                                sig_samples[r_idx],
+                                rec1_samples[r_idx],
+                                rec2_samples[r_idx],
+                            ]
+                        )
+                        is_compile = shape_key not in compiled_shapes
+                        t0 = time.perf_counter()
+                        try:
+                            opt_selec, opt_affs, opt_kx = optimize_affs(
+                                targRecs=sample_recs[:n_targ],
+                                offTargRecs=sample_recs[n_targ:],
+                                dose=dose,
+                                valencies=val_arr,
+                                init_vals=init_arr,
+                            )
+                            selec_val = float(1.0 / opt_selec)
+                            aff1, aff2, aff3 = (float(a) for a in opt_affs)
+                            kx_val = float(opt_kx)
+                            model_ok = bool(np.isfinite(selec_val))
+                        except Exception:
+                            selec_val = np.nan
+                            aff1 = aff2 = aff3 = kx_val = np.nan
+                            model_ok = False
+                        model_time = time.perf_counter() - t0
+                        if is_compile:
+                            compiled_shapes.add(shape_key)
+                        pair_gpu.append(
+                            (
+                                selec_val,
+                                aff1,
+                                aff2,
+                                aff3,
+                                kx_val,
+                                model_time,
+                                is_compile,
+                                model_ok,
+                            )
+                        )
+                    gpu_results.append(pair_gpu)
+
+                # Collect overlapped CPU KL/EMD results
+                for (rec1, rec2), fut, pair_gpu in zip(
+                    pairs, emd_futures, gpu_results, strict=True
+                ):
+                    combo_idx += 1
+                    pair_label = f"{rec1} + {rec2}"
+                    pair_dist = fut.result()
+                    for r_idx, (dist_res, mod_res) in enumerate(
+                        zip(pair_dist, pair_gpu, strict=True)
+                    ):
+                        kl_val, emd_val, dist_time, dist_ok, n_warn = dist_res
+                        (
+                            selec_val,
+                            aff1,
+                            aff2,
+                            aff3,
+                            kx_val,
+                            model_time,
+                            is_compile,
+                            model_ok,
+                        ) = mod_res
+                        rows.append(
+                            {
+                                "cell_type": ct,
+                                "n_avail_targ": n_avail_targ,
+                                "pair": pair_label,
+                                "rec1": rec1,
+                                "rec2": rec2,
+                                "sample_size": sample_size,
+                                "n_targ": n_targ,
+                                "n_off": n_off,
+                                "resample": r_idx,
+                                "KL_div": kl_val,
+                                "EMD": emd_val,
+                                "selectivity": selec_val,
+                                "aff1": aff1,
+                                "aff2": aff2,
+                                "aff3": aff3,
+                                "kx_star": kx_val,
+                                "distance_metric_time": dist_time,
+                                "model_time": model_time,
+                                "is_jit_compile": is_compile,
+                                "dist_ok": dist_ok,
+                                "model_ok": model_ok,
+                                "emd_max_iter_warnings": n_warn,
+                            }
+                        )
+
+                block_elapsed = time.perf_counter() - block_start
+                elapsed = time.perf_counter() - wall_start
+                pct = 100.0 * combo_idx / total_combos
+                eta_min = (
+                    (elapsed / combo_idx) * (total_combos - combo_idx) / 60.0
+                    if combo_idx
+                    else 0.0
+                )
+                print(
+                    f"[{ct:18s} | n={sample_size:4d} (n_t={n_targ:4d}, n_o={n_off:4d})] "
+                    f"{combo_idx:5d}/{total_combos} ({pct:5.1f}%) | "
+                    f"block={block_elapsed:5.1f}s | elapsed={elapsed / 60:5.1f}m | "
+                    f"ETA={eta_min:5.1f}m",
+                    flush=True,
+                )
 
     return pd.DataFrame(rows)
 
@@ -463,6 +579,7 @@ def print_feasibility_summary(
     pair_stats: pd.DataFrame,
     rank_df: pd.DataFrame,
     sys_df: pd.DataFrame | None = None,
+    wall_s: float | None = None,
 ) -> None:
     """Print runtime, stability, system usage, and 6-hour Aretha projections."""
     print("\n=== SELECTED TARGET CELL TYPES ===")
@@ -476,6 +593,10 @@ def print_feasibility_summary(
         .reset_index()
     )
     print(ct_info.to_string(index=False))
+    print(
+        f"Total: {len(ct_info)} cell types, {int(ct_info['n_pairs'].sum())} "
+        f"(cell_type, pair) combos, {len(df):,} total evaluations."
+    )
 
     print("\n=== STABILITY SUMMARY (MEDIAN ACROSS ALL CELL TYPE x PAIR COMBOS) ===")
     stab_cols = {}
@@ -518,32 +639,14 @@ def print_feasibility_summary(
         f"Failures: dist={(~df['dist_ok']).sum()}/{len(df)}, "
         f"model={(~df['model_ok']).sum()}/{len(df)}"
     )
-
-    # 6-hour projections across the full sample-size ladder
-    sum_dist_per_res = float(rt["dist_mean_s"].sum())
-    sum_model_per_res = float(rt["model_mean_s"].sum())
-    sum_seq_per_res = sum_dist_per_res + sum_model_per_res
-    # Parallel CPU (e.g. 16 workers for KL/EMD) overlapped or sequential with GPU
-    par16_per_res = max(sum_model_per_res, sum_dist_per_res / 16.0)
-    est_jit_overhead = 31 * 17.0  # upper bound if all 31 cell types trigger a compile
-    usable_s = SIX_HOURS_S - est_jit_overhead
-
-    print("\n=== 6-HOUR FEASIBILITY PROJECTIONS ON ARETHA ===")
-    print(
-        f"Full ladder {list(rt.index)} cost per (cell_type, pair, resample): "
-        f"dist={sum_dist_per_res:.3f}s, model={sum_model_per_res:.3f}s, "
-        f"seq_total={sum_seq_per_res:.3f}s"
-    )
-    print(
-        f"Sequential capacity (6h minus ~{est_jit_overhead / 60:.1f}m JIT): "
-        f"~{int(usable_s / sum_seq_per_res):,} (cell_type x pair x resample) ladders "
-        f"(= ~{int(usable_s / sum_seq_per_res) * len(rt):,} single evaluations)"
-    )
-    print(
-        f"With 16-core CPU KL/EMD overlapped with RTX 4090 selectivity: "
-        f"~{int(usable_s / par16_per_res):,} (cell_type x pair x resample) ladders "
-        f"(= ~{int(usable_s / par16_per_res) * len(rt):,} single evaluations)"
-    )
+    if "emd_max_iter_warnings" in df.columns:
+        n_warn_evals = int((df["emd_max_iter_warnings"] > 0).sum())
+        print(
+            f"POT numItermax warnings: {n_warn_evals}/{len(df)} evaluations "
+            f"({100.0 * n_warn_evals / len(df):.1f}%)"
+        )
+    if wall_s is not None:
+        print(f"Observed wall time: {wall_s:.1f} s ({wall_s / 3600:.2f} h)")
 
     if sys_df is not None and len(sys_df) > 0:
         print("\n=== ARETHA SYSTEM & OTHER-USER USAGE DURING RUN ===")
@@ -559,7 +662,7 @@ def print_feasibility_summary(
         active = sorted(
             {u for s in sys_df["active_other_users"] if s for u in s.split(",")}
         )
-        print(f"Active other users (>=1% CPU): {active or 'None'}")
+        print(f"Active other users (>=1% CPU): {active[:20] or 'None'}")
 
 
 def plot_relative_variability(pair_stats: pd.DataFrame) -> plt.Figure:
@@ -628,10 +731,11 @@ def plot_rank_stability(rank_df: pd.DataFrame) -> plt.Figure:
 
 
 def plot_cell_type_breakdown(pair_stats: pd.DataFrame) -> plt.Figure:
-    fig, axes = plt.subplots(
-        1, 3, figsize=(style.FIGURE_WIDTH_DOUBLE, 2.4), layout="constrained"
-    )
     cts = sorted(pair_stats["cell_type"].unique())
+    height = 3.2 if len(cts) > 8 else 2.4
+    fig, axes = plt.subplots(
+        1, 3, figsize=(style.FIGURE_WIDTH_DOUBLE, height), layout="constrained"
+    )
     for ax, (col, label, _) in zip(axes, METRICS, strict=True):
         for ct in cts:
             sub = (
@@ -671,7 +775,7 @@ def plot_runtime_scaling(df: pd.DataFrame) -> plt.Figure:
         avg["distance_metric_time"],
         marker="o",
         color=style.COLORS["off_target"],
-        label="KL + EMD (CPU)",
+        label="KL + EMD (1 CPU worker)",
     )
     ax.plot(
         avg.index,
@@ -689,11 +793,13 @@ def plot_runtime_scaling(df: pd.DataFrame) -> plt.Figure:
 
 
 def makeFigure():
-    with SystemMonitor(interval_s=5.0) as monitor:
+    t0 = time.perf_counter()
+    with SystemMonitor(interval_s=10.0) as monitor:
         df = bootstrap_multi_pair_metrics()
+    wall_s = time.perf_counter() - t0
     sys_df = monitor.to_dataframe()
     pair_stats, rank_df = summarize_stability(df)
-    print_feasibility_summary(df, pair_stats, rank_df, sys_df)
+    print_feasibility_summary(df, pair_stats, rank_df, sys_df, wall_s=wall_s)
 
     return {
         "relative_variability": plot_relative_variability(pair_stats),
@@ -709,6 +815,7 @@ def _cli():
     parser.add_argument("--n-cell-types", type=int, default=N_CELL_TYPES)
     parser.add_argument("--n-pairs", type=int, default=N_PAIRS_PER_CELL_TYPE)
     parser.add_argument("--resamples", type=int, default=RESAMPLES)
+    parser.add_argument("--n-emd-workers", type=int, default=N_EMD_WORKERS)
     parser.add_argument(
         "--sample-sizes",
         type=int,
@@ -725,17 +832,20 @@ def _cli():
     args = parser.parse_args()
 
     style.apply_style()
-    with SystemMonitor(interval_s=5.0) as monitor:
+    t0 = time.perf_counter()
+    with SystemMonitor(interval_s=10.0) as monitor:
         df = bootstrap_multi_pair_metrics.__wrapped__(
             sample_sizes=tuple(args.sample_sizes),
             n_cell_types=args.n_cell_types,
             n_pairs_per_cell_type=args.n_pairs,
             resamples=args.resamples,
+            n_emd_workers=args.n_emd_workers,
             seed=args.seed,
         )
+    wall_s = time.perf_counter() - t0
     sys_df = monitor.to_dataframe()
     pair_stats, rank_df = summarize_stability(df)
-    print_feasibility_summary(df, pair_stats, rank_df, sys_df)
+    print_feasibility_summary(df, pair_stats, rank_df, sys_df, wall_s=wall_s)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.out_dir / "bootstrap_results.csv", index=False)
