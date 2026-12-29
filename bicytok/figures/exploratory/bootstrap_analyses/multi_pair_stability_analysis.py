@@ -58,7 +58,7 @@ SAMPLE_SIZES = (50, 100, 500, 1000, 5000)
 N_CELL_TYPES = 16
 N_PAIRS_PER_CELL_TYPE = 120
 RESAMPLES = 50
-N_EMD_WORKERS = 24
+N_EMD_WORKERS = 36
 MIN_AVG_COUNT = 5.0
 OFF_TARG_RATIO_THRESHOLD = 1.0
 EXPR_MATCH = "non-zero mean"
@@ -385,11 +385,15 @@ def bootstrap_multi_pair_metrics(
                     axis=0,
                 )  # shape: (resamples, n_targ + n_off)
 
-                # Submit all pairs' CPU KL/EMD work first so it overlaps with GPU work
+                # Submit all pairs' CPU KL/EMD work first so it overlaps with GPU work.
+                # Distance metrics use strictly balanced target/off-target sizes
+                # (n_off_dist == n_targ, matching scan_KL_EMD's balance=True / issue #88).
                 emd_futures = []
                 for rec1, rec2 in pairs:
                     c1, c2 = rec_to_col[rec1], rec_to_col[rec2]
-                    samples_2d = matched_matrix[boot_idx][:, :, [c1, c2]]
+                    samples_2d = matched_matrix[boot_idx[:, : 2 * n_targ]][
+                        :, :, [c1, c2]
+                    ]
                     emd_futures.append(
                         pool.submit(_kl_emd_pair_worker, samples_2d, n_targ)
                     )
