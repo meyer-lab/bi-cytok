@@ -1,10 +1,7 @@
 """Multi-pair, multi-cell-type bootstrap stability analysis of selectivity metrics.
 
-Extends Figure 2's single-pair bootstrap resampling across cell sample sizes to
-a random subset of target cell types and target-enriched receptor pairs,
-comparing KL divergence, EMD, and binding-model selectivity using scan
-preprocessing (prototype signal receptor, non-zero mean expression matching)
-and balanced target/off-target populations for distance metrics.
+Assesses stability of EMD, KL div, and binding model selectivity applied to a random
+subset of target cell types and target-enriched receptor pairs across cell subsamplings.
 
 Figures:
 - `relative_variability`: bootstrap coefficient of variation (CV) across all
