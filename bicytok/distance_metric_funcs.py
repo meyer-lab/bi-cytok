@@ -13,9 +13,10 @@ KDE_A_TOL = 1e-3  # Tolerance for KDE fitting
 KDE_R_TOL = 1e-3  # Tolerance for KDE fitting
 BW_METHOD = "scott"  # Bandwidth method for KDE
 KDE_GRID_MARGIN = 0.5  # Margin added to min/max for KDE grid
-KDE_GRID_SIZE = 10  # Number of points per dimension in KDE grid
+KDE_GRID_SIZE = 50  # Number of points per dimension in 1D/2D KDE grid
+KDE_GRID_SIZE_3D = 10  # Number of points per dimension in 3D KDE grid
 ENTROPY_EPS = 1e-6  # Small value to avoid log(0) in entropy calculations
-EMD_MAX_ITER = 10000  # Maximum iterations for EMD calculation
+EMD_MAX_ITER = 500_000  # Maximum iterations for EMD calculation
 
 
 def calculate_KL_EMD(
@@ -56,8 +57,9 @@ def calculate_KL_EMD(
     max_abun = np.maximum(dist1.max(axis=0), dist2.max(axis=0)) + KDE_GRID_MARGIN
 
     # Create a mesh grid for n-dimensional comparison
+    grid_size = KDE_GRID_SIZE if n_dim <= 2 else KDE_GRID_SIZE_3D
     grids = np.meshgrid(
-        *[np.linspace(min_abun[i], max_abun[i], KDE_GRID_SIZE) for i in range(n_dim)]
+        *[np.linspace(min_abun[i], max_abun[i], grid_size) for i in range(n_dim)]
     )
     grids = np.stack([grid.flatten() for grid in grids], axis=-1)
 
